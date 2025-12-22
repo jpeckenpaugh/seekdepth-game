@@ -9,7 +9,8 @@ from kivy.graphics import Color, Line, Rectangle
 from kivy.core.window import Window
 
 from .board import BoardWidget
-from .model import CellType
+from .model import CellType, CubeModel
+from .screens import NewGameSettings
 
 
 class BackgroundWidget(Widget):
@@ -164,12 +165,26 @@ class GameRoot(FloatLayout):
         )
         self.add_widget(self.p2_card)
 
+        self.settings = NewGameSettings(
+            min_size=5,
+            max_size=10,
+            selected_size=self.grid_size,
+            on_start=self._start_new_game_with_size,
+            on_cancel=self._close_settings,
+            size_hint=(1, 1),
+        )
+        self.add_widget(self.settings)
+
         self._refresh_status()
         Clock.schedule_once(lambda *_: self.board._redraw(), 0)
         Window.bind(on_key_down=self._on_key_down)
         Window.bind(on_resize=lambda *_: self.board._redraw())
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
+        if self.settings.visible:
+            if key == 27:  # escape
+                self._close_settings()
+            return True
         if key == 273:  # up
             self._rotate("up")
         elif key == 274:  # down
@@ -182,7 +197,7 @@ class GameRoot(FloatLayout):
             self.board.show_removed_borders = not self.board.show_removed_borders
             self.board._redraw()
         elif codepoint and codepoint.lower() == "n":
-            self._new_game()
+            self._open_settings()
         return True
 
     def _rotate(self, direction):
@@ -299,6 +314,21 @@ class GameRoot(FloatLayout):
         self.board.removed_last_turn = []
         self._refresh_status()
         self._animate_new_game()
+
+    def _open_settings(self):
+        self.settings.show(self.grid_size)
+
+    def _close_settings(self):
+        self.settings.hide()
+
+    def _start_new_game_with_size(self, size):
+        self.settings.hide()
+        if size != self.grid_size:
+            self.grid_size = size
+            self.cube = CubeModel(size)
+            self.board.cube_model = self.cube
+            self.board.grid_size = size
+        self._new_game()
 
     def _animate_new_game(self):
         size = self.cube.size
