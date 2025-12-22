@@ -112,6 +112,7 @@ class GameRoot(FloatLayout):
         super().__init__(**kwargs)
         self.current_player = 0
         self.scores = [0, 0]
+        self.wins = [0, 0]
         self.z_layer = 0
         self.grid_size = grid_size
         self.player_count = 1
@@ -119,6 +120,11 @@ class GameRoot(FloatLayout):
         self.demo_mode = False
         self.multipliers_enabled = True
         self.multiplier_density = "normal"
+        self.crumble_rate = 2
+        self._turns_since_shrink = 0
+        self._shrink_frontier = set()
+        self._shrink_removed = set()
+        self.game_over = False
         self.view_names = ["Front", "Right", "Back", "Left", "Top", "Bottom"]
         self.view_index = 0
         self.is_rotating = False
@@ -162,6 +168,21 @@ class GameRoot(FloatLayout):
         )
         self.add_widget(self.hint_label)
 
+        self.endgame_label = Label(
+            text="",
+            font_size=176,
+            color=(1, 1, 1, 1),
+            size_hint=(0.9, None),
+            height=240,
+            pos_hint={"center_x": 0.5, "center_y": 0.5},
+        )
+        self.endgame_label.opacity = 0.0
+        self.endgame_label.halign = "center"
+        self.endgame_label.valign = "middle"
+        self.endgame_label.text_size = self.endgame_label.size
+        self.endgame_label.bind(size=self._sync_endgame_text)
+        self.add_widget(self.endgame_label)
+
         self.p1_card = ScoreCard(
             "Player 1",
             (0.2, 0.85, 0.8, 1),
@@ -187,6 +208,7 @@ class GameRoot(FloatLayout):
             selected_mode=self.player_count,
             multipliers_enabled=self.multipliers_enabled,
             multiplier_density=self.multiplier_density,
+            crumble_rate=self.crumble_rate,
             on_start=self._start_new_game_with_size,
             on_demo=self._start_demo_game,
             size_hint=(1, 1),
@@ -205,13 +227,15 @@ class GameRoot(FloatLayout):
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         if self.settings.visible:
-            if key == 27:  # escape
-                self._close_settings()
             return True
         if "shift" in modifiers:
             self.board.show_cleared_only = True
         if codepoint and codepoint.lower() == "n":
             self._open_settings()
+            return True
+        if self.game_over:
+            if key in (273, 274, 276, 275):
+                self._rotate({273: "up", 274: "down", 276: "left", 275: "right"}[key])
             return True
         if self.demo_mode:
             return True
@@ -231,6 +255,8 @@ class GameRoot(FloatLayout):
         return True
 
     def _on_key_up(self, window, key, scancode):
+        if self.game_over:
+            return True
         self.board.show_cleared_only = False
         return True
 
@@ -267,11 +293,14 @@ class GameRoot(FloatLayout):
     def _refresh_status(self):
         self.board.view_name = self.view_names[self.view_index]
         self.board.layer = self.z_layer
-        self.p1_card.set_score(self.scores[0], 0)
-        self.p2_card.set_score(self.scores[1], 0)
+        self.p1_card.set_score(self.scores[0], self.wins[0])
+        self.p2_card.set_score(self.scores[1], self.wins[1])
         self.p1_card.set_active(self.current_player == 0)
         self.p2_card.set_active(self.current_player == 1)
-        if self.demo_mode:
+        if self.game_over:
+            self.board.disabled = True
+            self.board.input_enabled = False
+        elif self.demo_mode:
             self.board.disabled = True
             self.board.input_enabled = False
         elif self._ai_enabled() and self.current_player == 1:
@@ -328,6 +357,12 @@ class GameRoot(FloatLayout):
         self.board.clear_turn_ghosts()
         self._flash_active_player(0, flashes=1)
         self.ai_in_progress = False
+        self._turns_since_shrink += 1
+        if self.crumble_rate > 0 and self._turns_since_shrink >= self.crumble_rate:
+            self._turns_since_shrink = 0
+            self._apply_auto_shrink()
+        if self._check_game_over():
+            return
         self._maybe_start_ai_turn(1.2 if self.demo_mode else 0.6)
 
     def _on_power_trigger(self, cell_type):
@@ -346,6 +381,10 @@ class GameRoot(FloatLayout):
         self.cube.reset()
         self.scores = [0, 0]
         self.current_player = -1
+        self._turns_since_shrink = 0
+        self._shrink_frontier = self._initial_shrink_frontier()
+        self._shrink_removed = set()
+        self.game_over = False
         self.front_vec = (0, 0, 1)
         self.up_vec = (0, -1, 0)
         self.right_vec = (1, 0, 0)
@@ -354,9 +393,13 @@ class GameRoot(FloatLayout):
         self.board.up_vec = list(self.up_vec)
         self.board.right_vec = list(self.right_vec)
         self.board.selected_cube = None
+        self.board.selected_normal = None
         self.board.removed_cells = []
         self.board.removed_this_turn = []
         self.board.removed_last_turn = []
+        self.board.show_cleared_only = False
+        self.endgame_label.text = ""
+        self._set_endgame_visible(False)
         self._refresh_status()
         self._animate_new_game()
 
@@ -366,22 +409,25 @@ class GameRoot(FloatLayout):
         self._set_board_visible(False)
         self._set_cards_visible(False)
         self._set_hint_visible(False)
+        self._set_endgame_visible(False)
         self.settings.show(
             self.grid_size,
             self.player_count,
             self.multipliers_enabled,
             self.multiplier_density,
+            self.crumble_rate,
         )
 
     def _close_settings(self):
         self.settings.hide()
 
-    def _start_new_game_with_size(self, size, player_count, multipliers_enabled, multiplier_density):
+    def _start_new_game_with_size(self, size, player_count, multipliers_enabled, multiplier_density, crumble_rate):
         self.settings.hide()
         self.player_count = player_count
         self.demo_mode = False
         self.multipliers_enabled = multipliers_enabled
         self.multiplier_density = multiplier_density
+        self.crumble_rate = crumble_rate
         if size != self.grid_size:
             self.grid_size = size
             self.cube = CubeModel(
@@ -399,12 +445,13 @@ class GameRoot(FloatLayout):
         self._set_hint_visible(True)
         self._new_game()
 
-    def _start_demo_game(self, size, multipliers_enabled, multiplier_density):
+    def _start_demo_game(self, size, multipliers_enabled, multiplier_density, crumble_rate):
         self.settings.hide()
         self.player_count = 2
         self.demo_mode = True
         self.multipliers_enabled = multipliers_enabled
         self.multiplier_density = multiplier_density
+        self.crumble_rate = crumble_rate
         if size != self.grid_size:
             self.grid_size = size
             self.cube = CubeModel(
@@ -436,6 +483,10 @@ class GameRoot(FloatLayout):
     def _set_hint_visible(self, visible):
         self.hint_label.opacity = 1.0 if visible else 0.0
         self.hint_label.disabled = not visible
+
+    def _set_endgame_visible(self, visible):
+        self.endgame_label.opacity = 1.0 if visible else 0.0
+        self.endgame_label.disabled = not visible
 
     def _ai_enabled(self):
         return self.player_count == 1 or self.demo_mode
@@ -522,6 +573,77 @@ class GameRoot(FloatLayout):
         if ay >= ax and ay >= az:
             return (0, -int(round(fy)), 0)
         return (0, 0, -int(round(fz)))
+
+    def _check_game_over(self):
+        if self.board.has_selectable_moves():
+            return False
+        self.game_over = True
+        self.board.show_cleared_only = True
+        self.board.selected_cube = None
+        self.board.selected_normal = None
+        self.board._redraw()
+        if self.scores[0] > self.scores[1]:
+            message = "Player 1 Wins"
+            self.wins[0] += 1
+        elif self.scores[1] > self.scores[0]:
+            message = "Player 2 Wins"
+            self.wins[1] += 1
+        else:
+            message = "Tie Game"
+        self.endgame_label.text = message
+        self._set_endgame_visible(True)
+        self.board.disabled = True
+        self.board.input_enabled = False
+        return True
+
+    def _sync_endgame_text(self, *args):
+        self.endgame_label.text_size = self.endgame_label.size
+
+    def _apply_auto_shrink(self):
+        if not self._shrink_frontier:
+            return
+        size = self.cube.size
+        to_remove = []
+        for x, y, z in self._shrink_frontier:
+            if 0 <= x < size and 0 <= y < size and 0 <= z < size:
+                if self.cube.alive[z][y][x]:
+                    to_remove.append((x, y, z))
+        if not to_remove:
+            return
+        next_frontier = set()
+        for x, y, z in to_remove:
+            self.cube.remove(x, y, z)
+            self._shrink_removed.add((x, y, z))
+            for nx, ny, nz in [
+                (x + 1, y, z),
+                (x - 1, y, z),
+                (x, y + 1, z),
+                (x, y - 1, z),
+                (x, y, z + 1),
+                (x, y, z - 1),
+            ]:
+                if 0 <= nx < size and 0 <= ny < size and 0 <= nz < size:
+                    if (nx, ny, nz) in self._shrink_removed:
+                        continue
+                    next_frontier.add((nx, ny, nz))
+        self._shrink_frontier = next_frontier
+        self.board._redraw()
+
+    def _initial_shrink_frontier(self):
+        size = self.cube.size
+        if size <= 0:
+            return set()
+        last = size - 1
+        return {
+            (0, 0, 0),
+            (0, 0, last),
+            (0, last, 0),
+            (0, last, last),
+            (last, 0, 0),
+            (last, 0, last),
+            (last, last, 0),
+            (last, last, last),
+        }
 
     def _animate_new_game(self):
         size = self.cube.size

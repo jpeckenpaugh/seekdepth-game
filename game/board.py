@@ -353,6 +353,17 @@ class BoardWidget(Widget):
             return not any(self.cube_model.alive[iz][y][x] for iz in range(0, z))
         return not any(self.cube_model.alive[iz][y][x] for iz in range(z + 1, self.grid_size))
 
+    def has_selectable_moves(self):
+        size = self.grid_size
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    if not self.cube_model.alive[z][y][x]:
+                        continue
+                    if self._is_selectable_by_view((x, y, z)):
+                        return True
+        return False
+
     def _view_forward(self):
         fx, fy, fz = self.front_vec
         return self._normalize_vec((fx, fy, fz))
