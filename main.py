@@ -83,13 +83,15 @@ class BoardWidget(Widget):
                 rn = self._rotate_normal(*normal)
                 if rn[2] >= 0:
                     continue
+                brightness = max(0.0, -rn[2])
                 for row in range(GRID_SIZE):
                     for col in range(GRID_SIZE):
                         cube = self._first_cube_on_ray(face, row, col)
                         if cube is None:
                             continue
                         quad, depth = self._cube_face_quad(cube, face)
-                        color = self.cube_model.colors[cube[2]][cube[1]][cube[0]]
+                        base = self.cube_model.colors[cube[2]][cube[1]][cube[0]]
+                        color = self._apply_light(base, brightness)
                         draw_faces.append((depth, color, quad, cube))
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
@@ -335,6 +337,15 @@ class BoardWidget(Widget):
         u = (dot11 * dot02 - dot01 * dot12) * inv
         v = (dot00 * dot12 - dot01 * dot02) * inv
         return u >= 0 and v >= 0 and (u + v) <= 1
+
+    def _apply_light(self, base, brightness):
+        yellow = (1.0, 0.9, 0.4)
+        intensity = 0.35 + 0.65 * brightness
+        tint = 0.25 * brightness
+        r = min(1.0, base[0] * intensity + yellow[0] * tint)
+        g = min(1.0, base[1] * intensity + yellow[1] * tint)
+        b = min(1.0, base[2] * intensity + yellow[2] * tint)
+        return (r, g, b)
 
 
 class GameRoot(FloatLayout):
