@@ -342,7 +342,7 @@ class GameRoot(FloatLayout):
         self.add_widget(self.status)
 
         self.hint = Label(
-            text="Arrows: layer  Shift+Arrows: rotate",
+            text="Arrows: rotate",
             size_hint=(1, None),
             height=24,
             pos_hint={"center_x": 0.5, "y": 0},
@@ -360,8 +360,8 @@ class GameRoot(FloatLayout):
         left = Button(text="<", size_hint=(None, None), size=size, pos_hint={"x": 0.1, "center_y": 0.5})
         right = Button(text=">", size_hint=(None, None), size=size, pos_hint={"right": 0.9, "center_y": 0.5})
 
-        up.bind(on_press=lambda *_: self._change_layer(1))
-        down.bind(on_press=lambda *_: self._change_layer(-1))
+        up.bind(on_press=lambda *_: self._rotate("up"))
+        down.bind(on_press=lambda *_: self._rotate("down"))
         left.bind(on_press=lambda *_: self._rotate("left"))
         right.bind(on_press=lambda *_: self._rotate("right"))
 
@@ -369,10 +369,6 @@ class GameRoot(FloatLayout):
         self.add_widget(down)
         self.add_widget(left)
         self.add_widget(right)
-
-    def _change_layer(self, delta):
-        self.z_layer = (self.z_layer + delta) % LAYERS
-        self._refresh_status()
 
     def _rotate(self, direction):
         if self.is_rotating:
@@ -401,28 +397,19 @@ class GameRoot(FloatLayout):
 
     def _refresh_status(self):
         view = self.view_names[self.view_index]
-        self.status.text = f"Layer Z: {self.z_layer}  |  View: {view}"
+        self.status.text = f"View: {view}"
         self.board.view_name = view
         self.board.layer = self.z_layer
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
-        is_shift = "shift" in modifiers
         if key == 273:  # up
-            if is_shift:
-                self._rotate("up")
-            else:
-                self._change_layer(1)
+            self._rotate("up")
         elif key == 274:  # down
-            if is_shift:
-                self._rotate("down")
-            else:
-                self._change_layer(-1)
+            self._rotate("down")
         elif key == 276:  # left
-            if is_shift:
-                self._rotate("left")
+            self._rotate("left")
         elif key == 275:  # right
-            if is_shift:
-                self._rotate("right")
+            self._rotate("right")
         return True
 
 
