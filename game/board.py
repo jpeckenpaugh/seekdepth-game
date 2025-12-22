@@ -13,6 +13,7 @@ class BoardWidget(Widget):
     yaw = NumericProperty(0.0)
     pitch = NumericProperty(0.0)
     base_pitch = NumericProperty(0.0)
+    base_yaw = NumericProperty(0.0)
     front_vec = ListProperty([0.0, 0.0, 1.0])
     up_vec = ListProperty([0.0, -1.0, 0.0])
     right_vec = ListProperty([1.0, 0.0, 0.0])
@@ -49,6 +50,7 @@ class BoardWidget(Widget):
             yaw=self._redraw,
             pitch=self._redraw,
             base_pitch=self._redraw,
+            base_yaw=self._redraw,
             front_vec=self._redraw,
             up_vec=self._redraw,
             right_vec=self._redraw,
@@ -126,7 +128,12 @@ class BoardWidget(Widget):
         sin_pitch = math.sin(pitch)
         yz = y * cos_pitch - z * sin_pitch
         zz = y * sin_pitch + z * cos_pitch
-        return x, yz, zz
+        yaw = math.radians(self.base_yaw)
+        cos_yaw = math.cos(yaw)
+        sin_yaw = math.sin(yaw)
+        xr = x * cos_yaw + zz * sin_yaw
+        zr = -x * sin_yaw + zz * cos_yaw
+        return xr, yz, zr
 
     def _basis_vectors(self):
         right = self._normalize_vec(self.right_vec)
@@ -145,7 +152,7 @@ class BoardWidget(Widget):
         rx, ry, rz = self._rotate_point(x, y, z)
         fov = self.grid_size * 3.0
         factor = fov / (fov + rz)
-        scale = min(self.width, self.height) / (self.grid_size * 2.2)
+        scale = min(self.width, self.height) / (self.grid_size * 1.5)
         px = self.center_x + rx * scale * factor
         py = self.center_y - ry * scale * factor
         px += self.shake_offset[0]
@@ -156,7 +163,7 @@ class BoardWidget(Widget):
         rx, ry, rz = self._rotate_point(x, y, z)
         fov = self.grid_size * 3.0
         factor = fov / (fov + rz)
-        scale = min(self.width, self.height) / (self.grid_size * 2.2)
+        scale = min(self.width, self.height) / (self.grid_size * 1.5)
         px = self.center_x + rx * scale * factor
         py = self.center_y - ry * scale * factor
         px += self.shake_offset[0]

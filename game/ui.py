@@ -133,9 +133,10 @@ class GameRoot(FloatLayout):
         self.background = BackgroundWidget(size_hint=(1, 1))
         self.add_widget(self.background)
 
-        self.board = BoardWidget(grid_size, size_hint=(0.95, 0.95), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        self.board = BoardWidget(grid_size, size_hint=(1.0, 1.0), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
         self.board.base_pitch = 20
+        self.board.base_yaw = 0
         self.board.pitch = 0
         self.board.front_vec = list(self.front_vec)
         self.board.up_vec = list(self.up_vec)
@@ -224,12 +225,15 @@ class GameRoot(FloatLayout):
         if self.current_player == 0:
             self.board.select_color = (0.2, 0.85, 0.8)
             self.board.current_player_id = 0
+            self._animate_yaw(5.0)
         elif self.current_player == 1:
             self.board.select_color = (0.75, 0.45, 0.9)
             self.board.current_player_id = 1
+            self._animate_yaw(-5.0)
         else:
             self.board.select_color = (1.0, 1.0, 1.0)
             self.board.current_player_id = None
+            self._animate_yaw(0.0)
 
     def _rotation_axis_angle(self, direction):
         if direction in ("left", "right"):
@@ -380,6 +384,10 @@ class GameRoot(FloatLayout):
         self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
         self.board._redraw()
         self._flash_active_player(0, flashes=2)
+
+    def _animate_yaw(self, target):
+        anim = Animation(base_yaw=target, duration=0.4, t="out_quad")
+        anim.start(self.board)
 
     def _flash_active_player(self, step, flashes):
         total_steps = flashes * 2
