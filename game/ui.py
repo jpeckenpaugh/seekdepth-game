@@ -133,7 +133,7 @@ class GameRoot(FloatLayout):
         self.background = BackgroundWidget(size_hint=(1, 1))
         self.add_widget(self.background)
 
-        self.board = BoardWidget(grid_size, size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        self.board = BoardWidget(grid_size, size_hint=(0.95, 0.95), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
         self.board.base_pitch = 20
         self.board.pitch = 0
@@ -177,6 +177,9 @@ class GameRoot(FloatLayout):
             self._rotate("left")
         elif key == 275:  # right
             self._rotate("right")
+        elif codepoint and codepoint.lower() == "d":
+            self.board.show_removed_borders = not self.board.show_removed_borders
+            self.board._redraw()
         elif codepoint and codepoint.lower() == "n":
             self._new_game()
         return True
@@ -287,6 +290,9 @@ class GameRoot(FloatLayout):
         self.board.up_vec = list(self.up_vec)
         self.board.right_vec = list(self.right_vec)
         self.board.selected_cube = None
+        self.board.removed_cells = []
+        self.board.removed_this_turn = []
+        self.board.removed_last_turn = []
         self._refresh_status()
         self._animate_new_game()
 

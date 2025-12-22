@@ -33,6 +33,9 @@ class BoardWidget(Widget):
             1: (0.75, 0.45, 0.9, 1.0),
         }
         self.removed_this_turn = []
+        self.removed_last_turn = []
+        self.show_removed_borders = False
+        self.removed_cells = []
         self.pending_removals = 0
         self.sequence_active = False
         self.removal_pause_steps = 0
@@ -94,6 +97,8 @@ class BoardWidget(Widget):
                 self._draw_outline(quad)
 
             self._draw_removed_ghosts()
+            if self.show_removed_borders:
+                self._draw_removed_history()
 
             self.hit_quads = draw_faces
 
@@ -356,6 +361,7 @@ class BoardWidget(Widget):
         if self.current_player_id is not None:
             self.cube_model.mark_neighbor_faces(x, y, z, self.current_player_id)
             self.removed_this_turn.append((x, y, z, self.current_player_id))
+            self.removed_cells.append((x, y, z, self.current_player_id))
         if self._adjacent_special(x, y, z) and self.cube_model.cell_types[z][y][x] == CellType.NORMAL:
             self.rumble()
         self._trigger_multiplier(x, y, z)
@@ -385,12 +391,20 @@ class BoardWidget(Widget):
         return False
 
     def clear_turn_ghosts(self):
+        self.removed_last_turn = self.removed_this_turn
         self.removed_this_turn = []
         self._redraw()
 
     def _draw_removed_ghosts(self):
-        for x, y, z, player_id in self.removed_this_turn:
+        for x, y, z, player_id in self.removed_last_turn + self.removed_this_turn:
             color = self.player_colors.get(player_id, (1.0, 1.0, 1.0, 1.0))
+            Color(*color)
+            for line in self._cube_outline_lines(x, y, z):
+                Line(points=line, width=1)
+
+    def _draw_removed_history(self):
+        for x, y, z, player_id in self.removed_cells:
+            color = self.player_colors.get(player_id, (1.0, 1.0, 1.0, 0.5))
             Color(*color)
             for line in self._cube_outline_lines(x, y, z):
                 Line(points=line, width=1)
@@ -440,10 +454,10 @@ class BoardWidget(Widget):
         return (int(round(x)), int(round(y)), int(round(z)))
 
     def _apply_light(self, base, brightness):
-        yellow = (1.0, 0.9, 0.4)
+        chrome = (1.0, 1.0, 1.0)
         intensity = 0.35 + 0.65 * brightness
-        tint = 0.25 * brightness
-        r = min(1.0, base[0] * intensity + yellow[0] * tint)
-        g = min(1.0, base[1] * intensity + yellow[1] * tint)
-        b = min(1.0, base[2] * intensity + yellow[2] * tint)
+        tint = 0.2 * brightness
+        r = min(1.0, base[0] * intensity + chrome[0] * tint)
+        g = min(1.0, base[1] * intensity + chrome[1] * tint)
+        b = min(1.0, base[2] * intensity + chrome[2] * tint)
         return (r, g, b)
