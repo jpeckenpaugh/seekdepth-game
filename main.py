@@ -95,7 +95,6 @@ class BoardWidget(Widget):
         self.canvas.clear()
         with self.canvas:
             self.hit_quads = []
-            self._draw_background()
             faces = self._cube_face_defs()
             draw_faces = []
 
@@ -405,12 +404,36 @@ class BoardWidget(Widget):
         return (r, g, b)
 
 
+class BackgroundWidget(Widget):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def _redraw(self, *args):
+        self.canvas.clear()
+        with self.canvas:
+            steps = 20
+            width = max(1, int(self.width))
+            height = max(1, int(self.height))
+            for i in range(steps):
+                t = i / (steps - 1)
+                r = 0.05 + 0.12 * t
+                g = 0.06 + 0.02 * t
+                b = 0.18 + 0.22 * t
+                Color(r, g, b)
+                x = self.x + width * t
+                y = self.y
+                w = width * (1 - t)
+                h = height * (1 - t)
+                Rectangle(pos=(x, y), size=(w, h))
+
+
 class ScoreCard(Widget):
     def __init__(self, title, color, **kwargs):
         super().__init__(**kwargs)
         self.title = title
         self.card_color = color
-        self.label = Label(color=(1, 1, 1, 1))
+        self.label = Label(color=(1, 1, 1, 1), font_size=48)
         self.add_widget(self.label)
         self.bind(pos=self._redraw, size=self._redraw)
 
@@ -460,6 +483,9 @@ class GameRoot(FloatLayout):
             (0, -1, 0): "Top",
             (0, 1, 0): "Bottom",
         }
+        self.background = BackgroundWidget(size_hint=(1, 1))
+        self.add_widget(self.background)
+
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
         self.board.base_pitch = 20
@@ -471,15 +497,12 @@ class GameRoot(FloatLayout):
         self.board.on_remove_done = self._advance_turn
         self.add_widget(self.board)
 
-        self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
-        self.add_widget(self.status)
-
         self.p1_card = ScoreCard(
             "Player 1",
             (0.2, 0.85, 0.8, 1),
             size_hint=(None, None),
-            size=(220, 80),
-            pos_hint={"x": 0.02, "top": 1},
+            size=(440, 160),
+            pos_hint={"x": 0.02, "top": 0.98},
         )
         self.add_widget(self.p1_card)
 
@@ -487,18 +510,10 @@ class GameRoot(FloatLayout):
             "Player 2",
             (0.75, 0.45, 0.9, 1),
             size_hint=(None, None),
-            size=(220, 80),
-            pos_hint={"right": 0.98, "top": 1},
+            size=(440, 160),
+            pos_hint={"right": 0.98, "top": 0.98},
         )
         self.add_widget(self.p2_card)
-
-        self.hint = Label(
-            text="Arrows: rotate",
-            size_hint=(1, None),
-            height=24,
-            pos_hint={"center_x": 0.5, "y": 0},
-        )
-        self.add_widget(self.hint)
 
         Window.bind(on_key_down=self._on_key_down)
         Window.bind(on_resize=lambda *_: self.board._redraw())
@@ -537,7 +552,6 @@ class GameRoot(FloatLayout):
 
     def _refresh_status(self):
         view = self.view_names[self.view_index]
-        self.status.text = f"View: {view}"
         self.board.view_name = view
         self.board.layer = self.z_layer
         self.p1_card.set_score(self.scores[0])
