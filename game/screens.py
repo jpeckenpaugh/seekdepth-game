@@ -10,16 +10,30 @@ from kivy.uix.label import Label
 class NewGameSettings(FloatLayout):
     visible = BooleanProperty(False)
     selected_size = NumericProperty(10)
-    selected_mode = NumericProperty(2)
+    selected_mode = NumericProperty(1)
+    multipliers_enabled = BooleanProperty(True)
 
-    def __init__(self, min_size, max_size, selected_size, selected_mode, on_start, on_cancel, **kwargs):
+    def __init__(
+        self,
+        min_size,
+        max_size,
+        selected_size,
+        selected_mode,
+        multipliers_enabled,
+        multiplier_density,
+        on_start,
+        on_demo,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.min_size = min_size
         self.max_size = max_size
         self.selected_size = selected_size
         self.selected_mode = selected_mode
+        self.multipliers_enabled = multipliers_enabled
+        self.multiplier_density = multiplier_density
         self.on_start = on_start
-        self.on_cancel = on_cancel
+        self.on_demo = on_demo
         self.size_buttons = {}
         self.mode_buttons = {}
         self._panel_rect = None
@@ -125,6 +139,41 @@ class NewGameSettings(FloatLayout):
             self.mode_buttons[mode] = btn
             self.mode_row.add_widget(btn)
 
+        self.multiplier_label = Label(
+            text="Multiplier Cells",
+            font_size=30,
+            color=(0.85, 0.88, 0.95, 1),
+            size_hint=(1, None),
+            height=40,
+        )
+        self.content.add_widget(self.multiplier_label)
+
+        self.multiplier_row = BoxLayout(
+            orientation="horizontal",
+            spacing=16,
+            size_hint=(1, None),
+            height=80,
+        )
+        self.content.add_widget(self.multiplier_row)
+
+        self.multiplier_toggle = Button(text="Enabled", size_hint=(0.45, 1), font_size=26)
+        self.multiplier_toggle.bind(on_release=lambda *_: self._toggle_multipliers())
+        self.multiplier_row.add_widget(self.multiplier_toggle)
+
+        self.multiplier_density_row = BoxLayout(
+            orientation="horizontal",
+            spacing=12,
+            size_hint=(0.55, 1),
+        )
+        self.multiplier_row.add_widget(self.multiplier_density_row)
+
+        self.density_buttons = {}
+        for density, label in [("few", "Few"), ("normal", "Normal"), ("lots", "Lots")]:
+            btn = Button(text=label, size_hint=(1, 1), font_size=24)
+            btn.bind(on_release=lambda _, d=density: self._select_density(d))
+            self.density_buttons[density] = btn
+            self.multiplier_density_row.add_widget(btn)
+
         self.action_row = BoxLayout(
             orientation="horizontal",
             spacing=16,
@@ -137,17 +186,19 @@ class NewGameSettings(FloatLayout):
         self.start_button.bind(on_release=lambda *_: self._start())
         self.action_row.add_widget(self.start_button)
 
-        self.cancel_button = Button(text="Cancel", size_hint=(0.4, 1), font_size=24)
-        self.cancel_button.bind(on_release=lambda *_: self._cancel())
-        self.action_row.add_widget(self.cancel_button)
+        self.demo_button = Button(text="Demo", size_hint=(0.4, 1), font_size=24)
+        self.demo_button.bind(on_release=lambda *_: self._demo())
+        self.action_row.add_widget(self.demo_button)
 
         self.bind(pos=self._redraw, size=self._redraw, visible=self._redraw)
         self._refresh_buttons()
         self.hide()
 
-    def show(self, current_size, current_mode):
+    def show(self, current_size, current_mode, multipliers_enabled, multiplier_density):
         self.selected_size = current_size
         self.selected_mode = current_mode
+        self.multipliers_enabled = multipliers_enabled
+        self.multiplier_density = multiplier_density
         self.visible = True
         self.opacity = 1.0
         self.disabled = False
@@ -164,6 +215,14 @@ class NewGameSettings(FloatLayout):
 
     def _select_mode(self, mode):
         self.selected_mode = mode
+        self._refresh_buttons()
+
+    def _toggle_multipliers(self):
+        self.multipliers_enabled = not self.multipliers_enabled
+        self._refresh_buttons()
+
+    def _select_density(self, density):
+        self.multiplier_density = density
         self._refresh_buttons()
 
     def _refresh_buttons(self):
@@ -183,14 +242,23 @@ class NewGameSettings(FloatLayout):
                 btn.background_color = (0.2, 0.85, 0.8, 1)
             else:
                 btn.background_color = (0.2, 0.24, 0.35, 0.9)
+        self.multiplier_toggle.text = "Enabled" if self.multipliers_enabled else "Disabled"
+        self.multiplier_toggle.background_color = (0.2, 0.85, 0.8, 1) if self.multipliers_enabled else (0.4, 0.2, 0.2, 1)
+        density_enabled = self.multipliers_enabled
+        for density, btn in self.density_buttons.items():
+            btn.disabled = not density_enabled
+            if density == self.multiplier_density and density_enabled:
+                btn.background_color = (0.2, 0.85, 0.8, 1)
+            else:
+                btn.background_color = (0.2, 0.24, 0.35, 0.9)
 
     def _start(self):
         if self.on_start:
-            self.on_start(self.selected_size, self.selected_mode)
+            self.on_start(self.selected_size, self.selected_mode, self.multipliers_enabled, self.multiplier_density)
 
-    def _cancel(self):
-        if self.on_cancel:
-            self.on_cancel()
+    def _demo(self):
+        if self.on_demo:
+            self.on_demo(self.selected_size, self.multipliers_enabled, self.multiplier_density)
 
     def _redraw(self, *args):
         self.canvas.before.clear()

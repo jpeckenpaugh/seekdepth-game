@@ -12,8 +12,10 @@ class CellType(IntEnum):
 
 
 class CubeModel:
-    def __init__(self, size):
+    def __init__(self, size, multipliers_enabled=True, multiplier_density="normal"):
         self.size = size
+        self.multipliers_enabled = multipliers_enabled
+        self.multiplier_density = multiplier_density
         self.reset()
 
     def _color_for(self, x, y, z):
@@ -64,13 +66,20 @@ class CubeModel:
         self._place_special_cells()
 
     def _place_special_cells(self):
+        if not self.multipliers_enabled:
+            return
         size = self.size
         total = size * size * size
+        density_scale = {
+            "few": 0.6,
+            "normal": 1.0,
+            "lots": 1.6,
+        }.get(self.multiplier_density, 1.0)
         counts = {
-            CellType.MULTI_2X: max(1, total // 80),
-            CellType.MULTI_4X: max(1, total // 120),
-            CellType.MULTI_2X_POWER: max(1, total // 200),
-            CellType.MULTI_4X_POWER: max(1, total // 300),
+            CellType.MULTI_2X: max(1, int(total // 80 * density_scale)),
+            CellType.MULTI_4X: max(1, int(total // 120 * density_scale)),
+            CellType.MULTI_2X_POWER: max(1, int(total // 200 * density_scale)),
+            CellType.MULTI_4X_POWER: max(1, int(total // 300 * density_scale)),
         }
         positions = [(x, y, z) for z in range(size) for y in range(size) for x in range(size)]
         random.shuffle(positions)
