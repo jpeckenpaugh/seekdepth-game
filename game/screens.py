@@ -1,4 +1,3 @@
-from kivy.graphics import Color, Line, Rectangle
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
@@ -8,28 +7,7 @@ from kivymd.uix.button import MDRaisedButton
 from kivymd.uix.card import MDCard
 from kivymd.uix.label import MDLabel
 
-
-class LogoMark(Widget):
-    def __init__(self, text="SeekDepth", **kwargs):
-        super().__init__(**kwargs)
-        self.text = text
-        self.shadow = MDLabel(text=self.text, halign="center", valign="middle")
-        self.main = MDLabel(text=self.text, halign="center", valign="middle")
-        self.add_widget(self.shadow)
-        self.add_widget(self.main)
-        self.bind(pos=self._redraw, size=self._redraw)
-
-    def _redraw(self, *args):
-        for label in (self.shadow, self.main):
-            label.pos = self.pos
-            label.size = self.size
-            label.text_size = self.size
-        self.shadow.font_size = 86
-        self.shadow.color = (0.0, 0.0, 0.0, 0.25)
-        self.shadow.pos = (self.x, self.y - 4)
-        self.main.font_size = 86
-        self.main.color = (0.15, 0.45, 0.65, 1)
-        self.canvas.after.clear()
+from .widgets import LogoMark
 
 
 class NewGameSettings(FloatLayout):

@@ -2,136 +2,15 @@ import math
 import random
 from kivy.animation import Animation
 from kivy.clock import Clock
+from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
-from kivy.uix.widget import Widget
-from kivy.graphics import Color, Line, Rectangle
-from kivy.core.window import Window
 
+from .background import BackgroundWidget
 from .board import BoardWidget
 from .model import CellType, CubeModel
 from .screens import NewGameSettings
-
-
-class BackgroundWidget(Widget):
-    def __init__(self, **kwargs):
-        super().__init__(**kwargs)
-        self.bind(pos=self._redraw, size=self._redraw)
-
-    def _redraw(self, *args):
-        self.canvas.clear()
-        with self.canvas:
-            steps = 80
-            width = max(1, int(self.width))
-            height = max(1, int(self.height))
-            for i in range(steps):
-                t = i / (steps - 1)
-                r = 0.20 + 0.15 * t
-                g = 0.75 - 0.00 * t
-                b = 0.75 + 0.25 * t
-                Color(r, g, b)
-                x = self.x + width * t
-                y = self.y
-                w = width * (1 - t)
-                h = height * (1 - t)
-                Rectangle(pos=(x, y), size=(w, h))
-
-
-class ScoreCard(Widget):
-    def __init__(self, title, color, **kwargs):
-        super().__init__(**kwargs)
-        self.title = title
-        self.card_color = color
-        self.active = False
-        self.flash_active = False
-        self.flash_color = (1.0, 1.0, 1.0, 1.0)
-        self.flash_lines = []
-        self.label = Label(color=(1, 1, 1, 1), font_size=60)
-        self.add_widget(self.label)
-        self.bind(pos=self._redraw, size=self._redraw)
-
-    def set_score(self, score, wins):
-        self.label.text = f"{self.title}\nScore: {score}\nWins: {wins}"
-
-    def set_active(self, active):
-        self.active = active
-        self._redraw()
-
-    def trigger_flash(self, color, duration=0.3):
-        self.flash_active = True
-        self.flash_color = color
-        self._build_flash_lines()
-        self._redraw()
-        Clock.schedule_once(lambda *_: self._clear_flash(), duration)
-
-    def _build_flash_lines(self):
-        self.flash_lines = []
-        cx = self.center_x
-        cy = self.center_y
-        radius = min(self.width, self.height) * 0.35
-        for _ in range(10):
-            angle = random.uniform(0, math.pi * 2)
-            inner = radius * 0.4
-            outer = radius
-            x0 = cx + math.cos(angle) * inner
-            y0 = cy + math.sin(angle) * inner
-            x1 = cx + math.cos(angle) * outer
-            y1 = cy + math.sin(angle) * outer
-            self.flash_lines.append((x0, y0, x1, y1))
-
-    def _clear_flash(self):
-        self.flash_active = False
-        self.flash_lines = []
-        self._redraw()
-
-    def _redraw(self, *args):
-        self.label.pos = self.pos
-        self.label.size = self.size
-        self.label.halign = "center"
-        self.label.valign = "middle"
-        self.label.text_size = self.size
-        self.canvas.before.clear()
-        with self.canvas.before:
-            r, g, b, a = self.card_color
-            bg_alpha = 0.3 if self.active else 0.15
-            Color(r, g, b, bg_alpha)
-            Rectangle(pos=self.pos, size=self.size)
-            border_alpha = 1.0 if self.active else 0.8
-            Color(r, g, b, border_alpha)
-            width = 3 if self.active else 2
-            Line(rectangle=(self.x, self.y, self.width, self.height), width=width)
-            if self.flash_active:
-                fr, fg, fb, fa = self.flash_color
-                Color(fr, fg, fb, fa)
-                for x0, y0, x1, y1 in self.flash_lines:
-                    Line(points=[x0, y0, x1, y1], width=2)
-
-
-class MultipliersCard(Widget):
-    def __init__(self, title, color, **kwargs):
-        super().__init__(**kwargs)
-        self.title = title
-        self.card_color = color
-        self.label = Label(color=(1, 1, 1, 1), font_size=28)
-        self.add_widget(self.label)
-        self.bind(pos=self._redraw, size=self._redraw)
-
-    def set_text(self, text):
-        self.label.text = text
-
-    def _redraw(self, *args):
-        self.label.pos = self.pos
-        self.label.size = self.size
-        self.label.halign = "center"
-        self.label.valign = "middle"
-        self.label.text_size = self.size
-        self.canvas.before.clear()
-        with self.canvas.before:
-            r, g, b, a = self.card_color
-            Color(r, g, b, 0.12)
-            Rectangle(pos=self.pos, size=self.size)
-            Color(r, g, b, 0.8)
-            Line(rectangle=(self.x, self.y, self.width, self.height), width=2)
+from .widgets import ScoreCard, MultipliersCard
 
 
 class GameRoot(FloatLayout):
@@ -197,7 +76,6 @@ class GameRoot(FloatLayout):
         self.board.on_remove_one = self._on_cube_removed
         self.board.on_remove_done = self._advance_turn
         self.board.on_power_trigger = self._on_power_trigger
-        self.board.debug_hits = False
         self.add_widget(self.board)
 
         self.hint_label = Label(
@@ -320,9 +198,6 @@ class GameRoot(FloatLayout):
             self._rotate("left")
         elif key == 275:  # right
             self._rotate("right")
-        elif codepoint and codepoint.lower() == "h":
-            self.board.debug_hits = not self.board.debug_hits
-            self.board._redraw()
         elif codepoint and codepoint.lower() == "d":
             self.board.show_removed_borders = not self.board.show_removed_borders
             self.board._redraw()
@@ -606,6 +481,8 @@ class GameRoot(FloatLayout):
     def _maybe_start_ai_turn(self, delay):
         if not self._ai_enabled():
             return
+        if self.game_over:
+            return
         if self.settings.visible or self.current_player != 1:
             if not self.demo_mode:
                 return
@@ -617,7 +494,7 @@ class GameRoot(FloatLayout):
         Clock.schedule_once(lambda *_: self._ai_rotate_sequence(random.randint(0, 3)), delay)
 
     def _ai_rotate_sequence(self, remaining):
-        if not self._ai_enabled() or self.settings.visible:
+        if not self._ai_enabled() or self.settings.visible or self.game_over:
             self.ai_in_progress = False
             return
         if not self.demo_mode and self.current_player != 1:
@@ -635,7 +512,7 @@ class GameRoot(FloatLayout):
         Clock.schedule_once(lambda *_: self._ai_rotate_sequence(remaining - 1), delay)
 
     def _ai_select_cube(self):
-        if not self._ai_enabled() or self.settings.visible:
+        if not self._ai_enabled() or self.settings.visible or self.game_over:
             self.ai_in_progress = False
             return
         if not self.demo_mode and self.current_player != 1:
@@ -651,7 +528,7 @@ class GameRoot(FloatLayout):
         Clock.schedule_once(lambda *_: self._ai_confirm_cube(cube), 0.45)
 
     def _ai_confirm_cube(self, cube):
-        if not self._ai_enabled() or self.settings.visible:
+        if not self._ai_enabled() or self.settings.visible or self.game_over:
             self.ai_in_progress = False
             return
         if not self.demo_mode and self.current_player != 1:
@@ -698,6 +575,7 @@ class GameRoot(FloatLayout):
         if self.board.has_selectable_moves():
             return False
         self.game_over = True
+        self.ai_in_progress = False
         self.board.show_cleared_only = True
         self.board.selected_cube = None
         self.board.selected_normal = None

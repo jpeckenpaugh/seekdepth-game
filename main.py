@@ -3,7 +3,7 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 
 from game.model import CubeModel
-from game.ui import GameRoot
+from game.game_root import GameRoot
 
 GRID_SIZE = 10
 

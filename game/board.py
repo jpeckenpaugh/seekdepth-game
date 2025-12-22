@@ -22,7 +22,6 @@ class BoardWidget(Widget):
     shake_offset = ListProperty([0.0, 0.0])
     show_cleared_only = BooleanProperty(False)
     input_enabled = BooleanProperty(True)
-    debug_hits = BooleanProperty(False)
 
     def __init__(self, grid_size, **kwargs):
         super().__init__(**kwargs)
@@ -63,7 +62,6 @@ class BoardWidget(Widget):
             layer=self._redraw,
             show_cleared_only=self._redraw,
             input_enabled=self._redraw,
-            debug_hits=self._redraw,
         )
         self._shake_anim = None
         self._triggered_multipliers = {}
@@ -119,9 +117,6 @@ class BoardWidget(Widget):
             self._draw_removed_ghosts()
             if self.show_removed_borders:
                 self._draw_removed_history()
-
-            if self.debug_hits:
-                self._draw_debug_face_grid()
 
             self.hit_quads = draw_faces
 
@@ -356,23 +351,6 @@ class BoardWidget(Widget):
             if face["normal"] == normal:
                 return face
         return None
-
-    def _draw_debug_face_grid(self):
-        face = self._view_face_def()
-        if face is None:
-            return
-        Color(1.0, 0.2, 0.2, 0.35)
-        for z in range(self.grid_size):
-            for y in range(self.grid_size):
-                for x in range(self.grid_size):
-                    if not self.cube_model.alive[z][y][x]:
-                        continue
-                    if not self._is_selectable_by_view((x, y, z)):
-                        continue
-                    if not self._is_face_exposed(x, y, z, face):
-                        continue
-                    quad, _ = self._cube_face_quad((x, y, z), face)
-                    self._draw_outline(quad, width=1)
 
     def _point_in_quad(self, px, py, quad):
         return self._point_in_tri(px, py, quad[0], quad[1], quad[2]) or self._point_in_tri(px, py, quad[0], quad[2], quad[3])
