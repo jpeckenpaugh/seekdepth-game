@@ -153,7 +153,7 @@ class GameRoot(FloatLayout):
         self.add_widget(self.board)
 
         self.hint_label = Label(
-            text="Press 'n' to start a new game...",
+            text="Press 'n' to start a new game. Use 'shift' for x-ray view.",
             font_size=28,
             color=(0.9, 0.95, 1, 0.8),
             size_hint=(1, None),
@@ -196,6 +196,7 @@ class GameRoot(FloatLayout):
         self._refresh_status()
         Clock.schedule_once(lambda *_: self.board._redraw(), 0)
         Window.bind(on_key_down=self._on_key_down)
+        Window.bind(on_key_up=self._on_key_up)
         Window.bind(on_resize=lambda *_: self.board._redraw())
         Clock.schedule_once(lambda *_: self._open_settings(), 0)
         self._set_board_visible(False)
@@ -207,6 +208,8 @@ class GameRoot(FloatLayout):
             if key == 27:  # escape
                 self._close_settings()
             return True
+        if "shift" in modifiers:
+            self.board.show_cleared_only = True
         if codepoint and codepoint.lower() == "n":
             self._open_settings()
             return True
@@ -225,6 +228,10 @@ class GameRoot(FloatLayout):
         elif codepoint and codepoint.lower() == "d":
             self.board.show_removed_borders = not self.board.show_removed_borders
             self.board._redraw()
+        return True
+
+    def _on_key_up(self, window, key, scancode):
+        self.board.show_cleared_only = False
         return True
 
     def _rotate(self, direction):
@@ -266,10 +273,13 @@ class GameRoot(FloatLayout):
         self.p2_card.set_active(self.current_player == 1)
         if self.demo_mode:
             self.board.disabled = True
+            self.board.input_enabled = False
         elif self._ai_enabled() and self.current_player == 1:
             self.board.disabled = True
+            self.board.input_enabled = False
         elif self.board.opacity > 0:
             self.board.disabled = False
+            self.board.input_enabled = True
         if self.current_player == 0:
             self.board.select_color = (0.2, 0.85, 0.8)
             self.board.current_player_id = 0

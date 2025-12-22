@@ -2,7 +2,7 @@ import math
 import random
 from kivy.animation import Animation
 from kivy.clock import Clock
-from kivy.properties import ListProperty, NumericProperty, StringProperty
+from kivy.properties import BooleanProperty, ListProperty, NumericProperty, StringProperty
 from kivy.uix.widget import Widget
 from kivy.graphics import Color, Line, Mesh, Rectangle
 
@@ -20,6 +20,8 @@ class BoardWidget(Widget):
     view_name = StringProperty("Front")
     layer = NumericProperty(0)
     shake_offset = ListProperty([0.0, 0.0])
+    show_cleared_only = BooleanProperty(False)
+    input_enabled = BooleanProperty(True)
 
     def __init__(self, grid_size, **kwargs):
         super().__init__(**kwargs)
@@ -27,6 +29,7 @@ class BoardWidget(Widget):
         self.cube_model = None
         self.hit_quads = []
         self.selected_cube = None
+        self.selected_normal = None
         self.select_color = (1.0, 1.0, 1.0)
         self.current_player_id = None
         self.player_colors = {
@@ -57,6 +60,8 @@ class BoardWidget(Widget):
             shake_offset=self._redraw,
             view_name=self._redraw,
             layer=self._redraw,
+            show_cleared_only=self._redraw,
+            input_enabled=self._redraw,
         )
         self._shake_anim = None
         self._triggered_multipliers = {}
@@ -65,6 +70,10 @@ class BoardWidget(Widget):
         self.canvas.clear()
         with self.canvas:
             self.hit_quads = []
+            if self.show_cleared_only:
+                self._draw_cleared_view()
+                self.hit_quads = []
+                return
             faces = self._cube_face_defs()
             draw_faces = []
 
@@ -272,6 +281,10 @@ class BoardWidget(Widget):
         return not self.cube_model.alive[nz][ny][nx]
 
     def on_touch_down(self, touch):
+        if not self.input_enabled:
+            return True
+        if self.show_cleared_only:
+            return True
         if not self.collide_point(*touch.pos):
             return super().on_touch_down(touch)
         hit = self._hit_test(touch.pos)
@@ -281,8 +294,10 @@ class BoardWidget(Widget):
                 x, y, z = cube
                 self._remove_ray(x, y, z, normal)
                 self.selected_cube = None
+                self.selected_normal = None
             else:
                 self.selected_cube = cube
+                self.selected_normal = normal
             self._redraw()
             return True
         return super().on_touch_down(touch)
@@ -437,6 +452,93 @@ class BoardWidget(Widget):
             Color(*color)
             for line in self._cube_outline_lines(x, y, z):
                 Line(points=line, width=1)
+
+    def _draw_cleared_view(self):
+        self._draw_cube_frame_outline()
+        faces = self._cube_face_defs()
+        draw_faces = []
+        for x, y, z, player_id in self.removed_cells:
+            cell_type = self.cube_model.cell_types[z][y][x]
+            for face in faces:
+                quad, depth = self._cube_face_quad((x, y, z), face)
+                draw_faces.append((depth, quad, (x, y, z), player_id, cell_type))
+        draw_faces.sort(key=lambda item: item[0], reverse=True)
+        for _, quad, cube, player_id, cell_type in draw_faces:
+            if cell_type != CellType.NORMAL:
+                fill = self._special_cell_color(cell_type)
+                fill = (fill[0], fill[1], fill[2], 0.18)
+            else:
+                base = self.player_colors.get(player_id, (1.0, 1.0, 1.0, 1.0))
+                fill = (base[0], base[1], base[2], 0.15)
+            Color(*fill)
+            self._draw_quad(quad)
+            outline = self.player_colors.get(player_id, (0.0, 0.0, 0.0, 1.0))
+            Color(outline[0], outline[1], outline[2], 0.9)
+            self._draw_outline(quad, width=2)
+
+        if self.selected_cube and self.selected_normal:
+            x, y, z = self.selected_cube
+            for face in faces:
+                quad, _ = self._cube_face_quad((x, y, z), face)
+                Color(0.85, 0.85, 0.85, 0.2)
+                self._draw_quad(quad)
+                Color(0.9, 0.9, 0.9, 0.9)
+                self._draw_outline(quad, width=2)
+            for cx, cy, cz in self._pending_clear_cells():
+                Color(0.8, 0.8, 0.8, 0.6)
+                for line in self._cube_outline_lines(cx, cy, cz):
+                    Line(points=line, width=1)
+
+    def _pending_clear_cells(self):
+        if not self.selected_cube or not self.selected_normal:
+            return []
+        x, y, z = self.selected_cube
+        dx, dy, dz = (-self.selected_normal[0], -self.selected_normal[1], -self.selected_normal[2])
+        cells = []
+        step = 0
+        while True:
+            cx = x + dx * step
+            cy = y + dy * step
+            cz = z + dz * step
+            if cx < 0 or cx >= self.grid_size or cy < 0 or cy >= self.grid_size or cz < 0 or cz >= self.grid_size:
+                break
+            if self.cube_model.alive[cz][cy][cx]:
+                cells.append((cx, cy, cz))
+            else:
+                break
+            step += 1
+        return cells
+
+    def _draw_cube_frame_outline(self):
+        corners = [
+            (0, 0, 0),
+            (self.grid_size, 0, 0),
+            (self.grid_size, self.grid_size, 0),
+            (0, self.grid_size, 0),
+            (0, 0, self.grid_size),
+            (self.grid_size, 0, self.grid_size),
+            (self.grid_size, self.grid_size, self.grid_size),
+            (0, self.grid_size, self.grid_size),
+        ]
+        edges = [
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        ]
+        Color(0.8, 0.85, 0.95, 0.25)
+        for a, b in edges:
+            p0 = self._project(*corners[a])
+            p1 = self._project(*corners[b])
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+
+    def _special_cell_color(self, cell_type):
+        colors = {
+            CellType.MULTI_2X: (0.25, 0.9, 0.6, 1.0),
+            CellType.MULTI_4X: (1.0, 0.85, 0.2, 1.0),
+            CellType.MULTI_2X_POWER: (0.35, 0.75, 1.0, 1.0),
+            CellType.MULTI_4X_POWER: (1.0, 0.55, 0.2, 1.0),
+        }
+        return colors.get(cell_type, (0.8, 0.8, 0.8, 0.85))
 
 
     def _cube_outline_lines(self, x, y, z):
