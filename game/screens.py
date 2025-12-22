@@ -261,18 +261,42 @@ class NewGameSettings(FloatLayout):
         self.start_button.text_color = (0.1, 0.1, 0.15, 1)
         self.demo_button.md_bg_color = (0.85, 0.86, 0.9, 1)
         self.demo_button.text_color = (0.1, 0.1, 0.15, 1)
-        for _, btn in self.size_buttons.items():
-            btn.md_bg_color = None
-        for _, btn in self.mode_buttons.items():
-            btn.md_bg_color = None
-        for _, btn in self.crumble_buttons.items():
-            btn.md_bg_color = None
+        neutral_bg = (0.93, 0.93, 0.95, 1)
+        active_bg = (0.15, 0.7, 0.6, 1)
+        disabled_bg = (0.86, 0.86, 0.9, 1)
+        for size, btn in self.size_buttons.items():
+            if size == self.selected_size:
+                btn.md_bg_color = active_bg
+                btn.text_color = (1, 1, 1, 1)
+            else:
+                btn.md_bg_color = neutral_bg
+                btn.text_color = (0.1, 0.1, 0.15, 1)
+        for mode, btn in self.mode_buttons.items():
+            if mode == self.selected_mode:
+                btn.md_bg_color = active_bg
+                btn.text_color = (1, 1, 1, 1)
+            else:
+                btn.md_bg_color = neutral_bg
+                btn.text_color = (0.1, 0.1, 0.15, 1)
+        for rate, btn in self.crumble_buttons.items():
+            if rate == self.crumble_rate:
+                btn.md_bg_color = active_bg
+                btn.text_color = (1, 1, 1, 1)
+            else:
+                btn.md_bg_color = neutral_bg
+                btn.text_color = (0.1, 0.1, 0.15, 1)
         self.multiplier_toggle.text = "Enabled" if self.multipliers_enabled else "Disabled"
-        self.multiplier_toggle.md_bg_color = None
+        self.multiplier_toggle.md_bg_color = active_bg if self.multipliers_enabled else disabled_bg
+        self.multiplier_toggle.text_color = (1, 1, 1, 1) if self.multipliers_enabled else (0.2, 0.2, 0.25, 1)
         density_enabled = self.multipliers_enabled
         for density, btn in self.density_buttons.items():
             btn.disabled = not density_enabled
-            btn.md_bg_color = None
+            if density == self.multiplier_density and density_enabled:
+                btn.md_bg_color = active_bg
+                btn.text_color = (1, 1, 1, 1)
+            else:
+                btn.md_bg_color = neutral_bg if density_enabled else disabled_bg
+                btn.text_color = (0.1, 0.1, 0.15, 1)
 
     def _start(self):
         if self.on_start:

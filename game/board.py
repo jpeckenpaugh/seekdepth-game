@@ -599,11 +599,54 @@ class BoardWidget(Widget):
             (4, 5), (5, 6), (6, 7), (7, 4),
             (0, 4), (1, 5), (2, 6), (3, 7),
         ]
-        Color(0.8, 0.85, 0.95, 0.25)
+        Color(0.0, 0.0, 0.0, 0.25)
         for a, b in edges:
             p0 = self._project(*corners[a])
             p1 = self._project(*corners[b])
             Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+
+        for y in range(self.grid_size + 1):
+            p0 = self._project(0, y, 0)
+            p1 = self._project(self.grid_size, y, 0)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(0, y, self.grid_size)
+            p3 = self._project(self.grid_size, y, self.grid_size)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
+        for x in range(self.grid_size + 1):
+            p0 = self._project(x, 0, 0)
+            p1 = self._project(x, self.grid_size, 0)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(x, 0, self.grid_size)
+            p3 = self._project(x, self.grid_size, self.grid_size)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
+        for z in range(self.grid_size + 1):
+            p0 = self._project(0, 0, z)
+            p1 = self._project(self.grid_size, 0, z)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(0, self.grid_size, z)
+            p3 = self._project(self.grid_size, self.grid_size, z)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
+        for x in range(self.grid_size + 1):
+            p0 = self._project(x, 0, 0)
+            p1 = self._project(x, 0, self.grid_size)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(x, self.grid_size, 0)
+            p3 = self._project(x, self.grid_size, self.grid_size)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
+        for y in range(self.grid_size + 1):
+            p0 = self._project(0, y, 0)
+            p1 = self._project(0, y, self.grid_size)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(self.grid_size, y, 0)
+            p3 = self._project(self.grid_size, y, self.grid_size)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
+        for z in range(self.grid_size + 1):
+            p0 = self._project(0, 0, z)
+            p1 = self._project(0, self.grid_size, z)
+            Line(points=[p0[0], p0[1], p1[0], p1[1]], width=1)
+            p2 = self._project(self.grid_size, 0, z)
+            p3 = self._project(self.grid_size, self.grid_size, z)
+            Line(points=[p2[0], p2[1], p3[0], p3[1]], width=1)
 
     def _special_cell_color(self, cell_type):
         colors = {

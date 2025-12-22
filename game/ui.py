@@ -26,9 +26,9 @@ class BackgroundWidget(Widget):
             height = max(1, int(self.height))
             for i in range(steps):
                 t = i / (steps - 1)
-                r = 0.86 - 0.16 * t
-                g = 0.88 - 0.18 * t
-                b = 0.90 - 0.20 * t
+                r = 0.20 + 0.15 * t
+                g = 0.75 - 0.00 * t
+                b = 0.75 + 0.25 * t
                 Color(r, g, b)
                 x = self.x + width * t
                 y = self.y
@@ -288,6 +288,16 @@ class GameRoot(FloatLayout):
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         if self.settings.visible:
+            if codepoint:
+                key_char = codepoint.lower()
+                if key_char in ("1", "2"):
+                    self.settings._select_mode(int(key_char))
+                elif key_char in ("5", "6", "7", "8", "9"):
+                    self.settings._select_size(int(key_char))
+                elif key_char == "s":
+                    self.settings._start()
+                elif key_char == "d":
+                    self.settings._demo()
             return True
         if "shift" in modifiers:
             self.board.show_cleared_only = True
