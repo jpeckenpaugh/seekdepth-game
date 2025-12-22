@@ -2,15 +2,17 @@ from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.floatlayout import FloatLayout
+from kivymd.uix.screen import MDScreen
 from kivy.uix.widget import Widget
 from kivymd.uix.button import MDRaisedButton
 from kivymd.uix.card import MDCard
 from kivymd.uix.label import MDLabel
 
+from .background import SettingsBackgroundWidget
 from .widgets import LogoMark
 
 
-class NewGameSettings(FloatLayout):
+class NewGameSettings(MDScreen):
     visible = BooleanProperty(False)
     selected_size = NumericProperty(10)
     selected_mode = NumericProperty(1)
@@ -44,6 +46,9 @@ class NewGameSettings(FloatLayout):
         self.mode_buttons = {}
         self._panel_rect = None
         self._overlay_rect = None
+
+        self.bg_widget = SettingsBackgroundWidget(size_hint=(1, 1))
+        self.add_widget(self.bg_widget)
 
         self.panel = MDCard(
             size_hint=(None, None),
@@ -296,7 +301,6 @@ class NewGameSettings(FloatLayout):
             )
 
     def _redraw(self, *args):
-        self.canvas.before.clear()
         self.content.do_layout()
         content_h = self.content.height
         panel_w = min(self.width * 0.9, 980)

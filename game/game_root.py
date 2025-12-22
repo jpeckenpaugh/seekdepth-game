@@ -4,6 +4,8 @@ from kivy.animation import Animation
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
+from kivymd.uix.screen import MDScreen
+from kivy.uix.screenmanager import FadeTransition, ScreenManager
 from kivy.uix.label import Label
 
 from .background import BackgroundWidget
@@ -13,9 +15,16 @@ from .screens import NewGameSettings
 from .widgets import ScoreCard, MultipliersCard
 
 
-class GameRoot(FloatLayout):
-    def __init__(self, cube, grid_size, **kwargs):
+class GameRoot(MDScreen):
+    def __init__(self, **kwargs):
         super().__init__(**kwargs)
+
+
+class GameScreenManager(ScreenManager):
+    def __init__(self, cube, grid_size, **kwargs):
+        transition = kwargs.pop("transition", FadeTransition(duration=0.35))
+        super().__init__(transition=transition, **kwargs)
+        self.name = "root"
         self.current_player = 0
         self.scores = [0, 0]
         self.wins = [0, 0]
@@ -62,8 +71,11 @@ class GameRoot(FloatLayout):
             (0, 1, 0): "Bottom",
         }
 
+        self.game_screen = GameRoot(name="game")
+        self.add_widget(self.game_screen)
+
         self.background = BackgroundWidget(size_hint=(1, 1))
-        self.add_widget(self.background)
+        self.game_screen.add_widget(self.background)
 
         self.board = BoardWidget(grid_size, size_hint=(1.0, 1.0), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
@@ -76,7 +88,7 @@ class GameRoot(FloatLayout):
         self.board.on_remove_one = self._on_cube_removed
         self.board.on_remove_done = self._advance_turn
         self.board.on_power_trigger = self._on_power_trigger
-        self.add_widget(self.board)
+        self.game_screen.add_widget(self.board)
 
         self.hint_label = Label(
             text="Press 'n' to start a new game. Use 'shift' for x-ray view.",
@@ -86,7 +98,7 @@ class GameRoot(FloatLayout):
             height=40,
             pos_hint={"center_x": 0.5, "y": 0.02},
         )
-        self.add_widget(self.hint_label)
+        self.game_screen.add_widget(self.hint_label)
 
         self.endgame_label = Label(
             text="",
@@ -102,7 +114,7 @@ class GameRoot(FloatLayout):
         self.endgame_label.valign = "middle"
         self.endgame_label.text_size = self.endgame_label.size
         self.endgame_label.bind(size=self._sync_endgame_text)
-        self.add_widget(self.endgame_label)
+        self.game_screen.add_widget(self.endgame_label)
 
         self.p1_card = ScoreCard(
             "Player 1",
@@ -111,7 +123,7 @@ class GameRoot(FloatLayout):
             size=(440, 300),
             pos_hint={"x": 0.02, "top": 0.98},
         )
-        self.add_widget(self.p1_card)
+        self.game_screen.add_widget(self.p1_card)
 
         self.p2_card = ScoreCard(
             "Player 2",
@@ -120,7 +132,7 @@ class GameRoot(FloatLayout):
             size=(440, 300),
             pos_hint={"right": 0.98, "top": 0.98},
         )
-        self.add_widget(self.p2_card)
+        self.game_screen.add_widget(self.p2_card)
 
         self.p1_multi = MultipliersCard(
             "Multipliers",
@@ -129,7 +141,7 @@ class GameRoot(FloatLayout):
             size=(440, 180),
             pos_hint={"x": 0.02, "top": 0.62},
         )
-        self.add_widget(self.p1_multi)
+        self.game_screen.add_widget(self.p1_multi)
 
         self.p2_multi = MultipliersCard(
             "Multipliers",
@@ -138,7 +150,7 @@ class GameRoot(FloatLayout):
             size=(440, 180),
             pos_hint={"right": 0.98, "top": 0.62},
         )
-        self.add_widget(self.p2_multi)
+        self.game_screen.add_widget(self.p2_multi)
 
         self.settings = NewGameSettings(
             min_size=5,
@@ -152,6 +164,7 @@ class GameRoot(FloatLayout):
             on_demo=self._start_demo_game,
             size_hint=(1, 1),
         )
+        self.settings.name = "title"
         self.add_widget(self.settings)
 
         self._refresh_status()
@@ -159,13 +172,13 @@ class GameRoot(FloatLayout):
         Window.bind(on_key_down=self._on_key_down)
         Window.bind(on_key_up=self._on_key_up)
         Window.bind(on_resize=lambda *_: self.board._redraw())
-        Clock.schedule_once(lambda *_: self._open_settings(), 0)
+        self.current = "title"
         self._set_board_visible(False)
         self._set_cards_visible(False)
         self._set_hint_visible(True)
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
-        if self.settings.visible:
+        if self.current == "title":
             if codepoint:
                 key_char = codepoint.lower()
                 if key_char in ("1", "2"):
@@ -386,6 +399,7 @@ class GameRoot(FloatLayout):
             self.multiplier_density,
             self.crumble_rate,
         )
+        self.current = "title"
 
     def _close_settings(self):
         self.settings.hide()
@@ -414,6 +428,7 @@ class GameRoot(FloatLayout):
         self._set_hint_visible(True)
         self._set_multiplier_cards_visible(self.multipliers_enabled)
         self._new_game()
+        self.current = "game"
 
     def _start_demo_game(self, size, multipliers_enabled, multiplier_density, crumble_rate):
         self.settings.hide()
@@ -439,6 +454,7 @@ class GameRoot(FloatLayout):
         self._set_hint_visible(True)
         self._set_multiplier_cards_visible(self.multipliers_enabled)
         self._new_game()
+        self.current = "game"
 
     def _set_board_visible(self, visible):
         self.board.opacity = 1.0 if visible else 0.0

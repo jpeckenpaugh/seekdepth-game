@@ -3,7 +3,7 @@ from kivy.clock import Clock
 from kivy.core.window import Window
 
 from game.model import CubeModel
-from game.game_root import GameRoot
+from game.game_root import GameScreenManager
 
 GRID_SIZE = 10
 
@@ -14,7 +14,7 @@ class SeekDepth(MDApp):
 #        self.theme_cls.accent_palette = "BlueGray"
 #        self.theme_cls.theme_style = "Dark"
         self.cube = CubeModel(GRID_SIZE)
-        return GameRoot(self.cube, GRID_SIZE)
+        return GameScreenManager(self.cube, GRID_SIZE)
 
     def on_start(self):
         try:
