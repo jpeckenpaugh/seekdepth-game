@@ -9,6 +9,7 @@ from kivy.uix.widget import Widget
 from kivy.graphics import Color, Line, Mesh, Rectangle
 from kivy.core.window import Window
 import math
+import random
 
 GRID_SIZE = 10
 LAYERS = 10
@@ -54,6 +55,10 @@ class CubeModel:
     def remove(self, x, y, z):
         if 0 <= x < self.size and 0 <= y < self.size and 0 <= z < self.size:
             self.alive[z][y][x] = False
+
+    def set_alive(self, x, y, z, alive):
+        if 0 <= x < self.size and 0 <= y < self.size and 0 <= z < self.size:
+            self.alive[z][y][x] = alive
 
 
 class BoardWidget(Widget):
@@ -557,8 +562,96 @@ class GameRoot(FloatLayout):
         self.cube.reset()
         self.scores = [0, 0]
         self.current_player = 0
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.view_index = self.view_names.index("Front")
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
         self.board.selected_face = None
+        self._refresh_status()
+        self._animate_new_game()
+
+    def _animate_new_game(self):
+        size = self.cube.size
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    self.cube.set_alive(x, y, z, False)
+
+        center_a = (size // 2) - 1
+        center_b = size // 2
+        shells = {}
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    dist = max(
+                        min(abs(x - center_a), abs(x - center_b)),
+                        min(abs(y - center_a), abs(y - center_b)),
+                        min(abs(z - center_a), abs(z - center_b)),
+                    )
+                    shells.setdefault(dist, []).append((x, y, z))
+
+        shell_keys = sorted(shells.keys())
+        self._play_shell_sequence(shells, shell_keys, 0)
+
+    def _play_shell_sequence(self, shells, shell_keys, index):
+        if index >= len(shell_keys):
+            self._reset_view_orientation()
+            return
+        cells = shells[shell_keys[index]]
+        self._add_shell(cells)
+        if index == len(shell_keys) - 1:
+            self._reset_view_orientation()
+            return
+        Clock.schedule_once(
+            lambda *_: self._shell_rotation("right", shells, shell_keys, index + 1),
+            0.15,
+        )
+
+    def _add_shell(self, cells):
+        for x, y, z in cells:
+            self.cube.set_alive(x, y, z, True)
         self.board._redraw()
+
+    def _shell_rotation(self, direction, shells=None, shell_keys=None, next_index=None):
+        axis, angle = self._rotation_axis_angle(direction)
+        target_front = self._rotate_vec(self.front_vec, axis, angle)
+        target_up = self._rotate_vec(self.up_vec, axis, angle)
+        target_right = self._rotate_vec(self.right_vec, axis, angle)
+        anim = Animation(
+            front_vec=list(target_front),
+            up_vec=list(target_up),
+            right_vec=list(target_right),
+            duration=0.25,
+            t="out_quad",
+        )
+        if shells is not None and shell_keys is not None and next_index is not None:
+            anim.bind(
+                on_complete=lambda *_: self._after_shell_rotation(
+                    shells, shell_keys, next_index, target_front, target_up, target_right
+                )
+            )
+        anim.start(self.board)
+
+    def _after_shell_rotation(self, shells, shell_keys, next_index, front, up, right):
+        self.front_vec = front
+        self.up_vec = up
+        self.right_vec = right
+        self.board.front_vec = list(front)
+        self.board.up_vec = list(up)
+        self.board.right_vec = list(right)
+        self._play_shell_sequence(shells, shell_keys, next_index)
+
+    def _reset_view_orientation(self):
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
+        self.view_index = self.view_names.index("Front")
         self._refresh_status()
 
 
