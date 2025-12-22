@@ -24,6 +24,14 @@ class BoardWidget(Widget):
         self.hit_quads = []
         self.selected_cube = None
         self.select_color = (1.0, 1.0, 1.0)
+        self.current_player_id = None
+        self.player_colors = {
+            0: (0.2, 0.85, 0.8, 1.0),
+            1: (0.75, 0.45, 0.9, 1.0),
+        }
+        self.removed_this_turn = []
+        self.pending_removals = 0
+        self.sequence_active = False
         self.on_remove_one = None
         self.on_remove_done = None
         self.on_power_trigger = None
@@ -70,8 +78,15 @@ class BoardWidget(Widget):
                 else:
                     Color(*color)
                 self._draw_quad(quad)
-                Color(0.0, 0.0, 0.0)
+                face_idx = self._face_index_from_normal(normal)
+                mark = self.cube_model.face_marks[cube[2]][cube[1]][cube[0]][face_idx]
+                if mark is None:
+                    Color(0.0, 0.0, 0.0)
+                else:
+                    Color(*self.player_colors.get(mark, (0.0, 0.0, 0.0, 1.0)))
                 self._draw_outline(quad)
+
+            self._draw_removed_ghosts()
 
             self.hit_quads = draw_faces
 
@@ -159,6 +174,16 @@ class BoardWidget(Widget):
             {"u": (1, 0, 0), "v": (0, 0, 1), "normal": (0, -1, 0), "neighbor": (0, -1, 0)},
             {"u": (1, 0, 0), "v": (0, 0, 1), "normal": (0, 1, 0), "neighbor": (0, 1, 0)},
         ]
+
+    def _face_index_from_normal(self, normal):
+        return {
+            (0, 0, -1): 0,
+            (0, 0, 1): 1,
+            (-1, 0, 0): 2,
+            (1, 0, 0): 3,
+            (0, -1, 0): 4,
+            (0, 1, 0): 5,
+        }[normal]
 
     def _cube_face_quad(self, cube, face):
         x, y, z = cube
@@ -280,19 +305,63 @@ class BoardWidget(Widget):
             elif not ignore_gaps:
                 break
             step += 1
-        total = len(cells)
-        for idx, cell in enumerate(cells):
-            Clock.schedule_once(lambda _, c=cell, i=idx, t=total: self._remove_one(c, i, t), idx * 0.05)
+        if cells:
+            if not self.sequence_active:
+                self.sequence_active = True
+            self.pending_removals += len(cells)
+            for idx, cell in enumerate(cells):
+                Clock.schedule_once(lambda _, c=cell: self._remove_one(c), idx * 0.05)
 
-    def _remove_one(self, cell, idx, total):
+    def _remove_one(self, cell):
         x, y, z = cell
         self.cube_model.remove(x, y, z)
+        if self.current_player_id is not None:
+            self.cube_model.mark_neighbor_faces(x, y, z, self.current_player_id)
+            self.removed_this_turn.append((x, y, z, self.current_player_id))
         self._trigger_multiplier(x, y, z)
         if self.on_remove_one:
             self.on_remove_one()
-        if self.on_remove_done and idx == total - 1:
-            self.on_remove_done()
+        if self.pending_removals > 0:
+            self.pending_removals -= 1
+        if self.sequence_active and self.pending_removals == 0:
+            self.sequence_active = False
+            if self.on_remove_done:
+                self.on_remove_done()
         self._redraw()
+
+    def clear_turn_ghosts(self):
+        self.removed_this_turn = []
+        self._redraw()
+
+    def _draw_removed_ghosts(self):
+        for x, y, z, player_id in self.removed_this_turn:
+            color = self.player_colors.get(player_id, (1.0, 1.0, 1.0, 1.0))
+            Color(*color)
+            for line in self._cube_outline_lines(x, y, z):
+                Line(points=line, width=1)
+
+    def _cube_outline_lines(self, x, y, z):
+        corners = [
+            (x, y, z),
+            (x + 1, y, z),
+            (x + 1, y + 1, z),
+            (x, y + 1, z),
+            (x, y, z + 1),
+            (x + 1, y, z + 1),
+            (x + 1, y + 1, z + 1),
+            (x, y + 1, z + 1),
+        ]
+        edges = [
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        ]
+        lines = []
+        for a, b in edges:
+            p0 = self._project(*corners[a])
+            p1 = self._project(*corners[b])
+            lines.append([p0[0], p0[1], p1[0], p1[1]])
+        return lines
 
     def _trigger_multiplier(self, x, y, z):
         cell_type = self.cube_model.cell_types[z][y][x]

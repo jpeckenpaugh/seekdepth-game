@@ -220,10 +220,13 @@ class GameRoot(FloatLayout):
         self.p2_card.set_active(self.current_player == 1)
         if self.current_player == 0:
             self.board.select_color = (0.2, 0.85, 0.8)
+            self.board.current_player_id = 0
         elif self.current_player == 1:
             self.board.select_color = (0.75, 0.45, 0.9)
+            self.board.current_player_id = 1
         else:
             self.board.select_color = (1.0, 1.0, 1.0)
+            self.board.current_player_id = None
 
     def _rotation_axis_angle(self, direction):
         if direction in ("left", "right"):
@@ -257,6 +260,7 @@ class GameRoot(FloatLayout):
         self.current_player = 1 - self.current_player
         self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
         self.board._redraw()
+        self.board.clear_turn_ghosts()
         self._flash_active_player(0, flashes=1)
 
     def _on_power_trigger(self, cell_type):

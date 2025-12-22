@@ -54,6 +54,13 @@ class CubeModel:
             ]
             for _ in range(size)
         ]
+        self.face_marks = [
+            [
+                [[None for _ in range(6)] for _ in range(size)]
+                for _ in range(size)
+            ]
+            for _ in range(size)
+        ]
         self._place_special_cells()
 
     def _place_special_cells(self):
@@ -85,3 +92,17 @@ class CubeModel:
     def set_alive(self, x, y, z, alive):
         if 0 <= x < self.size and 0 <= y < self.size and 0 <= z < self.size:
             self.alive[z][y][x] = alive
+
+    def mark_neighbor_faces(self, x, y, z, player_id):
+        for nx, ny, nz, face_idx in [
+            (x, y, z - 1, 0),
+            (x, y, z + 1, 1),
+            (x - 1, y, z, 2),
+            (x + 1, y, z, 3),
+            (x, y - 1, z, 4),
+            (x, y + 1, z, 5),
+        ]:
+            if 0 <= nx < self.size and 0 <= ny < self.size and 0 <= nz < self.size:
+                if self.alive[nz][ny][nx]:
+                    opposite = face_idx ^ 1
+                    self.face_marks[nz][ny][nx][opposite] = player_id
