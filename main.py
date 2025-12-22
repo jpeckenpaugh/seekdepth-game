@@ -1,5 +1,6 @@
 from kivy.app import App
 from kivy.animation import Animation
+from kivy.clock import Clock
 from kivy.properties import NumericProperty, StringProperty
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
@@ -61,6 +62,7 @@ class BoardWidget(Widget):
         super().__init__(**kwargs)
         self.cube_model = None
         self.hit_quads = []
+        self.selected_face = None
         self.bind(
             pos=self._redraw,
             size=self._redraw,
@@ -95,11 +97,14 @@ class BoardWidget(Widget):
                             draw_faces.append((depth, color, quad, (x, y, z), face["normal"]))
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
-            for _, color, quad, _, _ in draw_faces:
+            for _, color, quad, cube, normal in draw_faces:
                 Color(*color)
                 self._draw_quad(quad)
                 Color(0.0, 0.0, 0.0)
                 self._draw_outline(quad)
+                if self.selected_face == (cube, normal):
+                    Color(1.0, 0.9, 0.2)
+                    self._draw_outline(quad, width=2)
 
             self.hit_quads = draw_faces
 
@@ -176,14 +181,14 @@ class BoardWidget(Widget):
         ]
         Mesh(vertices=vertices, indices=[0, 1, 2, 0, 2, 3], mode="triangles")
 
-    def _draw_outline(self, points):
+    def _draw_outline(self, points, width=1):
         Line(points=[
             points[0][0], points[0][1],
             points[1][0], points[1][1],
             points[2][0], points[2][1],
             points[3][0], points[3][1],
             points[0][0], points[0][1],
-        ], width=1)
+        ], width=width)
 
 
     def _cube_face_defs(self):
@@ -265,8 +270,13 @@ class BoardWidget(Widget):
             return super().on_touch_down(touch)
         hit = self._hit_test(touch.pos)
         if hit:
-            x, y, z, normal = hit
-            self._remove_ray(x, y, z, normal)
+            cube, normal = hit
+            if self.selected_face == (cube, normal):
+                x, y, z = cube
+                self._remove_ray(x, y, z, normal)
+                self.selected_face = None
+            else:
+                self.selected_face = (cube, normal)
             self._redraw()
             return True
         return super().on_touch_down(touch)
@@ -275,7 +285,7 @@ class BoardWidget(Widget):
         px, py = pos
         for _, _, quad, cube, normal in reversed(self.hit_quads):
             if self._point_in_quad(px, py, quad):
-                return (cube[0], cube[1], cube[2], normal)
+                return (cube, normal)
         return None
 
     def _point_in_quad(self, px, py, quad):
@@ -309,6 +319,7 @@ class BoardWidget(Widget):
 
     def _remove_ray(self, x, y, z, normal):
         dx, dy, dz = (-normal[0], -normal[1], -normal[2])
+        cells = []
         step = 0
         while True:
             cx = x + dx * step
@@ -316,8 +327,15 @@ class BoardWidget(Widget):
             cz = z + dz * step
             if cx < 0 or cx >= GRID_SIZE or cy < 0 or cy >= GRID_SIZE or cz < 0 or cz >= GRID_SIZE:
                 break
-            self.cube_model.remove(cx, cy, cz)
+            cells.append((cx, cy, cz))
             step += 1
+        for idx, cell in enumerate(cells):
+            Clock.schedule_once(lambda _, c=cell: self._remove_one(c), idx * 0.05)
+
+    def _remove_one(self, cell):
+        x, y, z = cell
+        self.cube_model.remove(x, y, z)
+        self._redraw()
 
     def _apply_light(self, base, brightness):
         yellow = (1.0, 0.9, 0.4)
@@ -347,7 +365,7 @@ class GameRoot(FloatLayout):
         }
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
-        self.board.pitch = 20
+        self.board.pitch = 12
         self.add_widget(self.board)
 
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
