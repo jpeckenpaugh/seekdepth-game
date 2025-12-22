@@ -2,7 +2,6 @@ from kivy.app import App
 from kivy.animation import Animation
 from kivy.clock import Clock
 from kivy.properties import ListProperty, NumericProperty, StringProperty
-from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
@@ -75,7 +74,8 @@ class BoardWidget(Widget):
         super().__init__(**kwargs)
         self.cube_model = None
         self.hit_quads = []
-        self.selected_face = None
+        self.selected_cube = None
+        self.select_color = (1.0, 1.0, 1.0)
         self.on_remove_one = None
         self.on_remove_done = None
         self.bind(
@@ -117,13 +117,13 @@ class BoardWidget(Widget):
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
             for _, color, quad, cube, normal in draw_faces:
-                Color(*color)
+                if self.selected_cube == cube:
+                    Color(*self.select_color)
+                else:
+                    Color(*color)
                 self._draw_quad(quad)
                 Color(0.0, 0.0, 0.0)
                 self._draw_outline(quad)
-                if self.selected_face == (cube, normal):
-                    Color(1.0 - color[0], 1.0 - color[1], 1.0 - color[2])
-                    self._draw_quad(quad)
 
             self.hit_quads = draw_faces
 
@@ -181,6 +181,7 @@ class BoardWidget(Widget):
         if length == 0:
             return (0.0, 0.0, 1.0)
         return (x / length, y / length, z / length)
+
 
     def _project(self, x, y, z):
         rx, ry, rz = self._rotate_point(x, y, z)
@@ -299,12 +300,12 @@ class BoardWidget(Widget):
         hit = self._hit_test(touch.pos)
         if hit:
             cube, normal = hit
-            if self.selected_face == (cube, normal):
+            if self.selected_cube == cube:
                 x, y, z = cube
                 self._remove_ray(x, y, z, normal)
-                self.selected_face = None
+                self.selected_cube = None
             else:
-                self.selected_face = (cube, normal)
+                self.selected_cube = cube
             self._redraw()
             return True
         return super().on_touch_down(touch)
@@ -402,6 +403,39 @@ class BoardWidget(Widget):
         return (r, g, b)
 
 
+class ScoreCard(Widget):
+    def __init__(self, title, color, **kwargs):
+        super().__init__(**kwargs)
+        self.title = title
+        self.card_color = color
+        self.label = Label(color=(1, 1, 1, 1))
+        self.add_widget(self.label)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def set_score(self, score):
+        self.label.text = f"{self.title}\nScore: {score}"
+
+    def set_active(self, active):
+        self.active = active
+
+    def _redraw(self, *args):
+        self.label.pos = self.pos
+        self.label.size = self.size
+        self.label.halign = "center"
+        self.label.valign = "middle"
+        self.label.text_size = self.size
+        self.canvas.before.clear()
+        with self.canvas.before:
+            r, g, b, a = self.card_color
+            bg_alpha = 0.3 if self.active else 0.15
+            Color(r, g, b, bg_alpha)
+            Rectangle(pos=self.pos, size=self.size)
+            border_alpha = 1.0 if self.active else 0.8
+            Color(r, g, b, border_alpha)
+            width = 3 if self.active else 2
+            Line(rectangle=(self.x, self.y, self.width, self.height), width=width)
+
+
 class GameRoot(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -438,6 +472,24 @@ class GameRoot(FloatLayout):
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
         self.add_widget(self.status)
 
+        self.p1_card = ScoreCard(
+            "Player 1",
+            (0.2, 0.85, 0.8, 1),
+            size_hint=(None, None),
+            size=(220, 80),
+            pos_hint={"x": 0.02, "top": 1},
+        )
+        self.add_widget(self.p1_card)
+
+        self.p2_card = ScoreCard(
+            "Player 2",
+            (0.75, 0.45, 0.9, 1),
+            size_hint=(None, None),
+            size=(220, 80),
+            pos_hint={"right": 0.98, "top": 1},
+        )
+        self.add_widget(self.p2_card)
+
         self.hint = Label(
             text="Arrows: rotate",
             size_hint=(1, None),
@@ -446,28 +498,10 @@ class GameRoot(FloatLayout):
         )
         self.add_widget(self.hint)
 
-        self._add_arrows()
         Window.bind(on_key_down=self._on_key_down)
         Window.bind(on_resize=lambda *_: self.board._redraw())
         self._refresh_status()
         Clock.schedule_once(lambda *_: self.board._redraw(), 0)
-
-    def _add_arrows(self):
-        size = (50, 50)
-        up = Button(text="^", size_hint=(None, None), size=size, pos_hint={"center_x": 0.5, "top": 0.9})
-        down = Button(text="v", size_hint=(None, None), size=size, pos_hint={"center_x": 0.5, "y": 0.1})
-        left = Button(text="<", size_hint=(None, None), size=size, pos_hint={"x": 0.1, "center_y": 0.5})
-        right = Button(text=">", size_hint=(None, None), size=size, pos_hint={"right": 0.9, "center_y": 0.5})
-
-        up.bind(on_press=lambda *_: self._rotate("up"))
-        down.bind(on_press=lambda *_: self._rotate("down"))
-        left.bind(on_press=lambda *_: self._rotate("left"))
-        right.bind(on_press=lambda *_: self._rotate("right"))
-
-        self.add_widget(up)
-        self.add_widget(down)
-        self.add_widget(left)
-        self.add_widget(right)
 
     def _rotate(self, direction):
         if self.is_rotating:
@@ -501,10 +535,14 @@ class GameRoot(FloatLayout):
 
     def _refresh_status(self):
         view = self.view_names[self.view_index]
-        player = self.current_player + 1
-        self.status.text = f"Player {player} | P1: {self.scores[0]}  P2: {self.scores[1]}  | View: {view}"
+        self.status.text = f"View: {view}"
         self.board.view_name = view
         self.board.layer = self.z_layer
+        self.p1_card.set_score(self.scores[0])
+        self.p2_card.set_score(self.scores[1])
+        self.p1_card.set_active(self.current_player == 0)
+        self.p2_card.set_active(self.current_player == 1)
+        self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
 
     def _rotate_orientation(self, direction):
         axis, angle = self._rotation_axis_angle(direction)
@@ -569,7 +607,7 @@ class GameRoot(FloatLayout):
         self.board.front_vec = list(self.front_vec)
         self.board.up_vec = list(self.up_vec)
         self.board.right_vec = list(self.right_vec)
-        self.board.selected_face = None
+        self.board.selected_cube = None
         self._refresh_status()
         self._animate_new_game()
 
