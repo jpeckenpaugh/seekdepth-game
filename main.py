@@ -378,6 +378,8 @@ class BoardWidget(Widget):
             cz = z + dz * step
             if cx < 0 or cx >= GRID_SIZE or cy < 0 or cy >= GRID_SIZE or cz < 0 or cz >= GRID_SIZE:
                 break
+            if not self.cube_model.alive[cz][cy][cx]:
+                break
             cells.append((cx, cy, cz))
             step += 1
         total = len(cells)
