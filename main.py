@@ -75,24 +75,24 @@ class BoardWidget(Widget):
         with self.canvas:
             self.hit_quads = []
             self._draw_background()
-            faces = self._cube_faces()
+            faces = self._cube_face_defs()
             draw_faces = []
 
             for face in faces:
                 normal = face["normal"]
                 rn = self._rotate_normal(*normal)
-                if rn[2] >= 0:
-                    continue
                 brightness = max(0.0, -rn[2])
-                for row in range(GRID_SIZE):
-                    for col in range(GRID_SIZE):
-                        cube = self._first_cube_on_ray(face, row, col)
-                        if cube is None:
-                            continue
-                        quad, depth = self._cube_face_quad(cube, face)
-                        base = self.cube_model.colors[cube[2]][cube[1]][cube[0]]
-                        color = self._apply_light(base, brightness)
-                        draw_faces.append((depth, color, quad, cube))
+                for z in range(GRID_SIZE):
+                    for y in range(GRID_SIZE):
+                        for x in range(GRID_SIZE):
+                            if not self.cube_model.alive[z][y][x]:
+                                continue
+                            if not self._is_face_exposed(x, y, z, face):
+                                continue
+                            quad, depth = self._cube_face_quad((x, y, z), face)
+                            base = self.cube_model.colors[z][y][x]
+                            color = self._apply_light(base, brightness)
+                            draw_faces.append((depth, color, quad, (x, y, z)))
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
             for _, color, quad, _ in draw_faces:
@@ -101,7 +101,7 @@ class BoardWidget(Widget):
                 Color(0.0, 0.0, 0.0)
                 self._draw_outline(quad)
 
-            self.hit_quads = sorted(draw_faces, key=lambda item: item[0])
+            self.hit_quads = draw_faces
 
     def _draw_background(self):
         steps = 20
@@ -186,67 +186,43 @@ class BoardWidget(Widget):
         ], width=1)
 
 
-    def _cube_faces(self):
+    def _cube_face_defs(self):
         return [
             {
-                "origin": (0, 0, 0),
                 "u": (1, 0, 0),
                 "v": (0, 1, 0),
                 "normal": (0, 0, -1),
-                "cube_origin": (0, 0, 0),
-                "cube_u": (1, 0, 0),
-                "cube_v": (0, 1, 0),
-                "cube_depth": (0, 0, 1),
+                "neighbor": (0, 0, -1),
             },
             {
-                "origin": (0, 0, GRID_SIZE),
                 "u": (1, 0, 0),
                 "v": (0, 1, 0),
                 "normal": (0, 0, 1),
-                "cube_origin": (0, 0, GRID_SIZE - 1),
-                "cube_u": (1, 0, 0),
-                "cube_v": (0, 1, 0),
-                "cube_depth": (0, 0, -1),
+                "neighbor": (0, 0, 1),
             },
             {
-                "origin": (0, 0, 0),
                 "u": (0, 0, 1),
                 "v": (0, 1, 0),
                 "normal": (-1, 0, 0),
-                "cube_origin": (0, 0, 0),
-                "cube_u": (0, 0, 1),
-                "cube_v": (0, 1, 0),
-                "cube_depth": (1, 0, 0),
+                "neighbor": (-1, 0, 0),
             },
             {
-                "origin": (GRID_SIZE, 0, 0),
                 "u": (0, 0, 1),
                 "v": (0, 1, 0),
                 "normal": (1, 0, 0),
-                "cube_origin": (GRID_SIZE - 1, 0, 0),
-                "cube_u": (0, 0, 1),
-                "cube_v": (0, 1, 0),
-                "cube_depth": (-1, 0, 0),
+                "neighbor": (1, 0, 0),
             },
             {
-                "origin": (0, 0, 0),
                 "u": (1, 0, 0),
                 "v": (0, 0, 1),
                 "normal": (0, -1, 0),
-                "cube_origin": (0, 0, 0),
-                "cube_u": (1, 0, 0),
-                "cube_v": (0, 0, 1),
-                "cube_depth": (0, 1, 0),
+                "neighbor": (0, -1, 0),
             },
             {
-                "origin": (0, GRID_SIZE, 0),
                 "u": (1, 0, 0),
                 "v": (0, 0, 1),
                 "normal": (0, 1, 0),
-                "cube_origin": (0, GRID_SIZE - 1, 0),
-                "cube_u": (1, 0, 0),
-                "cube_v": (0, 0, 1),
-                "cube_depth": (0, -1, 0),
+                "neighbor": (0, 1, 0),
             },
         ]
 
@@ -275,21 +251,14 @@ class BoardWidget(Widget):
         quad = [(p0[0], p0[1]), (p1[0], p1[1]), (p2[0], p2[1]), (p3[0], p3[1])]
         return quad, depth
 
-    def _first_cube_on_ray(self, face, row, col):
-        if not self.cube_model:
-            return None
-        ox, oy, oz = face["cube_origin"]
-        ux, uy, uz = face["cube_u"]
-        vx, vy, vz = face["cube_v"]
-        dx, dy, dz = face["cube_depth"]
-        for step in range(GRID_SIZE):
-            x = ox + col * ux + row * vx + step * dx
-            y = oy + col * uy + row * vy + step * dy
-            z = oz + col * uz + row * vz + step * dz
-            if 0 <= x < GRID_SIZE and 0 <= y < GRID_SIZE and 0 <= z < GRID_SIZE:
-                if self.cube_model.alive[z][y][x]:
-                    return (x, y, z)
-        return None
+    def _is_face_exposed(self, x, y, z, face):
+        dx, dy, dz = face["neighbor"]
+        nx = x + dx
+        ny = y + dy
+        nz = z + dz
+        if nx < 0 or nx >= GRID_SIZE or ny < 0 or ny >= GRID_SIZE or nz < 0 or nz >= GRID_SIZE:
+            return True
+        return not self.cube_model.alive[nz][ny][nx]
 
     def on_touch_down(self, touch):
         if not self.collide_point(*touch.pos):
@@ -304,7 +273,7 @@ class BoardWidget(Widget):
 
     def _hit_test(self, pos):
         px, py = pos
-        for _, _, quad, cube in self.hit_quads:
+        for _, _, quad, cube in reversed(self.hit_quads):
             if self._point_in_quad(px, py, quad):
                 return cube
         return None
