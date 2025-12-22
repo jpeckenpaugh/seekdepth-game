@@ -339,6 +339,7 @@ class BoardWidget(Widget):
     def _is_selectable_by_view(self, cube):
         x, y, z = cube
         fx, fy, fz = self._view_forward()
+        fx, fy, fz = -fx, -fy, -fz
         ax, ay, az = abs(fx), abs(fy), abs(fz)
         if ax >= ay and ax >= az:
             return x == (GRID_SIZE - 1 if fx > 0 else 0)
