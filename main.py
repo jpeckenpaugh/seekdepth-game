@@ -23,6 +23,10 @@ class CubeModel:
             ]
             for z in range(size)
         ]
+        self.alive = [
+            [[True for _ in range(size)] for _ in range(size)]
+            for _ in range(size)
+        ]
         self.colors = [
             [
                 [self._color_for(x, y, z) for x in range(size)]
@@ -42,6 +46,10 @@ class CubeModel:
         gray = 1.0 * t
         return (gray, gray, gray)
 
+    def remove(self, x, y, z):
+        if 0 <= x < self.size and 0 <= y < self.size and 0 <= z < self.size:
+            self.alive[z][y][x] = False
+
 
 class BoardWidget(Widget):
     yaw = NumericProperty(0.0)
@@ -52,6 +60,7 @@ class BoardWidget(Widget):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.cube_model = None
+        self.hit_quads = []
         self.bind(
             pos=self._redraw,
             size=self._redraw,
@@ -64,13 +73,10 @@ class BoardWidget(Widget):
     def _redraw(self, *args):
         self.canvas.clear()
         with self.canvas:
+            self.hit_quads = []
             self._draw_background()
             faces = self._cube_faces()
             draw_faces = []
-            max_dist = GRID_SIZE // 2 - 1
-            center_a = GRID_SIZE // 2 - 1
-            center_b = GRID_SIZE // 2
-            min_gray = 0.2
 
             for face in faces:
                 normal = face["normal"]
@@ -79,19 +85,21 @@ class BoardWidget(Widget):
                     continue
                 for row in range(GRID_SIZE):
                     for col in range(GRID_SIZE):
-                        gray = self._cube_color(face, row, col, center_a, center_b, max_dist, min_gray)
-                        quad, depth = self._face_cell_quad(face, row, col)
-                        draw_faces.append((depth, gray, quad))
+                        cube = self._first_cube_on_ray(face, row, col)
+                        if cube is None:
+                            continue
+                        quad, depth = self._cube_face_quad(cube, face)
+                        color = self.cube_model.colors[cube[2]][cube[1]][cube[0]]
+                        draw_faces.append((depth, color, quad, cube))
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
-            for _, gray, quad in draw_faces:
-                if isinstance(gray, tuple):
-                    Color(*gray)
-                else:
-                    Color(gray, gray, gray)
+            for _, color, quad, _ in draw_faces:
+                Color(*color)
                 self._draw_quad(quad)
                 Color(0.0, 0.0, 0.0)
                 self._draw_outline(quad)
+
+            self.hit_quads = sorted(draw_faces, key=lambda item: item[0])
 
     def _draw_background(self):
         steps = 20
@@ -186,6 +194,7 @@ class BoardWidget(Widget):
                 "cube_origin": (0, 0, 0),
                 "cube_u": (1, 0, 0),
                 "cube_v": (0, 1, 0),
+                "cube_depth": (0, 0, 1),
             },
             {
                 "origin": (0, 0, GRID_SIZE),
@@ -195,6 +204,7 @@ class BoardWidget(Widget):
                 "cube_origin": (0, 0, GRID_SIZE - 1),
                 "cube_u": (1, 0, 0),
                 "cube_v": (0, 1, 0),
+                "cube_depth": (0, 0, -1),
             },
             {
                 "origin": (0, 0, 0),
@@ -204,6 +214,7 @@ class BoardWidget(Widget):
                 "cube_origin": (0, 0, 0),
                 "cube_u": (0, 0, 1),
                 "cube_v": (0, 1, 0),
+                "cube_depth": (1, 0, 0),
             },
             {
                 "origin": (GRID_SIZE, 0, 0),
@@ -213,6 +224,7 @@ class BoardWidget(Widget):
                 "cube_origin": (GRID_SIZE - 1, 0, 0),
                 "cube_u": (0, 0, 1),
                 "cube_v": (0, 1, 0),
+                "cube_depth": (-1, 0, 0),
             },
             {
                 "origin": (0, 0, 0),
@@ -222,6 +234,7 @@ class BoardWidget(Widget):
                 "cube_origin": (0, 0, 0),
                 "cube_u": (1, 0, 0),
                 "cube_v": (0, 0, 1),
+                "cube_depth": (0, 1, 0),
             },
             {
                 "origin": (0, GRID_SIZE, 0),
@@ -231,16 +244,18 @@ class BoardWidget(Widget):
                 "cube_origin": (0, GRID_SIZE - 1, 0),
                 "cube_u": (1, 0, 0),
                 "cube_v": (0, 0, 1),
+                "cube_depth": (0, -1, 0),
             },
         ]
 
-    def _face_cell_quad(self, face, row, col):
-        ox, oy, oz = face["origin"]
+    def _cube_face_quad(self, cube, face):
+        x, y, z = cube
+        nx, ny, nz = face["normal"]
         ux, uy, uz = face["u"]
         vx, vy, vz = face["v"]
-        x0 = ox + col * ux + row * vx
-        y0 = oy + col * uy + row * vy
-        z0 = oz + col * uz + row * vz
+        x0 = x + (1 if nx > 0 else 0)
+        y0 = y + (1 if ny > 0 else 0)
+        z0 = z + (1 if nz > 0 else 0)
         x1 = x0 + ux
         y1 = y0 + uy
         z1 = z0 + uz
@@ -258,22 +273,68 @@ class BoardWidget(Widget):
         quad = [(p0[0], p0[1]), (p1[0], p1[1]), (p2[0], p2[1]), (p3[0], p3[1])]
         return quad, depth
 
-    def _cube_color(self, face, row, col, center_a, center_b, max_dist, min_gray):
+    def _first_cube_on_ray(self, face, row, col):
         if not self.cube_model:
-            dist = max(
-                min(abs(row - center_a), abs(row - center_b)),
-                min(abs(col - center_a), abs(col - center_b)),
-            )
-            t = dist / max_dist if max_dist else 0.0
-            gray = min_gray + (1.0 - min_gray) * t
-            return gray
+            return None
         ox, oy, oz = face["cube_origin"]
         ux, uy, uz = face["cube_u"]
         vx, vy, vz = face["cube_v"]
-        x = ox + col * ux + row * vx
-        y = oy + col * uy + row * vy
-        z = oz + col * uz + row * vz
-        return self.cube_model.colors[z][y][x]
+        dx, dy, dz = face["cube_depth"]
+        for step in range(GRID_SIZE):
+            x = ox + col * ux + row * vx + step * dx
+            y = oy + col * uy + row * vy + step * dy
+            z = oz + col * uz + row * vz + step * dz
+            if 0 <= x < GRID_SIZE and 0 <= y < GRID_SIZE and 0 <= z < GRID_SIZE:
+                if self.cube_model.alive[z][y][x]:
+                    return (x, y, z)
+        return None
+
+    def on_touch_down(self, touch):
+        if not self.collide_point(*touch.pos):
+            return super().on_touch_down(touch)
+        hit = self._hit_test(touch.pos)
+        if hit:
+            x, y, z = hit
+            self.cube_model.remove(x, y, z)
+            self._redraw()
+            return True
+        return super().on_touch_down(touch)
+
+    def _hit_test(self, pos):
+        px, py = pos
+        for _, _, quad, cube in self.hit_quads:
+            if self._point_in_quad(px, py, quad):
+                return cube
+        return None
+
+    def _point_in_quad(self, px, py, quad):
+        return (
+            self._point_in_tri(px, py, quad[0], quad[1], quad[2])
+            or self._point_in_tri(px, py, quad[0], quad[2], quad[3])
+        )
+
+    def _point_in_tri(self, px, py, a, b, c):
+        ax, ay = a
+        bx, by = b
+        cx, cy = c
+        v0x = cx - ax
+        v0y = cy - ay
+        v1x = bx - ax
+        v1y = by - ay
+        v2x = px - ax
+        v2y = py - ay
+        dot00 = v0x * v0x + v0y * v0y
+        dot01 = v0x * v1x + v0y * v1y
+        dot02 = v0x * v2x + v0y * v2y
+        dot11 = v1x * v1x + v1y * v1y
+        dot12 = v1x * v2x + v1y * v2y
+        denom = dot00 * dot11 - dot01 * dot01
+        if denom == 0:
+            return False
+        inv = 1.0 / denom
+        u = (dot11 * dot02 - dot01 * dot12) * inv
+        v = (dot00 * dot12 - dot01 * dot02) * inv
+        return u >= 0 and v >= 0 and (u + v) <= 1
 
 
 class GameRoot(FloatLayout):
