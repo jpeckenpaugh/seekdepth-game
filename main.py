@@ -5,7 +5,7 @@ from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
-from kivy.graphics import Color, Line, Mesh
+from kivy.graphics import Color, Line, Mesh, Rectangle
 from kivy.core.window import Window
 import math
 
@@ -45,6 +45,7 @@ class BoardWidget(Widget):
     def _redraw(self, *args):
         self.canvas.clear()
         with self.canvas:
+            self._draw_background()
             faces = self._cube_faces()
             draw_faces = []
             max_dist = GRID_SIZE // 2 - 1
@@ -80,6 +81,22 @@ class BoardWidget(Widget):
             Color(0.0, 0.0, 0.0)
             for line in self._cube_edges():
                 Line(points=line, width=2)
+
+    def _draw_background(self):
+        steps = 20
+        width = max(1, int(self.width))
+        height = max(1, int(self.height))
+        for i in range(steps):
+            t = i / (steps - 1)
+            r = 0.05 + 0.12 * t
+            g = 0.06 + 0.02 * t
+            b = 0.18 + 0.22 * t
+            Color(r, g, b)
+            x = self.x + width * t
+            y = self.y
+            w = width * (1 - t)
+            h = height * (1 - t)
+            Rectangle(pos=(x, y), size=(w, h))
 
     def _rotate_point(self, x, y, z):
         half = GRID_SIZE / 2
