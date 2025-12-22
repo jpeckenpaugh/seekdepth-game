@@ -1,5 +1,6 @@
 from kivy.graphics import Color, Line, Rectangle
 from kivy.properties import BooleanProperty, NumericProperty
+from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
@@ -24,77 +25,93 @@ class NewGameSettings(FloatLayout):
         self.panel = FloatLayout(size_hint=(None, None))
         self.add_widget(self.panel)
 
-        self.content = BoxLayout(
-            orientation="vertical",
-            spacing=12,
-            padding=(24, 24),
+        self.content_anchor = AnchorLayout(
+            anchor_x="center",
+            anchor_y="center",
             size_hint=(1, 1),
         )
-        self.panel.add_widget(self.content)
+        self.panel.add_widget(self.content_anchor)
+
+        self.content = BoxLayout(
+            orientation="vertical",
+            spacing=18,
+            padding=(36, 20, 36, 28),
+            size_hint=(1, None),
+        )
+        self.content.bind(minimum_height=self.content.setter("height"))
+        self.content_anchor.add_widget(self.content)
 
         self.title = Label(
             text="SeekDepth",
-            font_size=56,
+            font_size=84,
             color=(1, 1, 1, 1),
             size_hint=(1, None),
-            height=64,
+            height=96,
         )
         self.content.add_widget(self.title)
 
         self.subtitle = Label(
             text="A 3D cascade puzzler",
-            font_size=24,
+            font_size=36,
             color=(0.7, 0.78, 0.92, 1),
             size_hint=(1, None),
-            height=32,
+            height=48,
         )
         self.content.add_widget(self.subtitle)
 
         self.size_label = Label(
             text="Board Size",
-            font_size=24,
+            font_size=36,
             color=(0.85, 0.88, 0.95, 1),
             size_hint=(1, None),
-            height=30,
+            height=48,
         )
         self.content.add_widget(self.size_label)
 
         self.size_value = Label(
             text="10 x 10 x 10",
-            font_size=28,
+            font_size=40,
             color=(0.9, 0.95, 1, 1),
-            size_hint=(1, None),
-            height=34,
-        )
-        self.content.add_widget(self.size_value)
-
-        self.size_row = BoxLayout(
-            orientation="horizontal",
-            spacing=8,
             size_hint=(1, None),
             height=52,
         )
-        self.content.add_widget(self.size_row)
+        self.content.add_widget(self.size_value)
+
+        self.size_anchor = AnchorLayout(
+            anchor_x="center",
+            anchor_y="center",
+            size_hint=(1, None),
+            height=88,
+        )
+        self.content.add_widget(self.size_anchor)
+
+        self.size_row = BoxLayout(
+            orientation="horizontal",
+            spacing=12,
+            size_hint=(None, None),
+            height=88,
+        )
+        self.size_anchor.add_widget(self.size_row)
 
         for size in range(self.min_size, self.max_size + 1):
-            btn = Button(text=str(size), size_hint=(None, None), size=(52, 52))
+            btn = Button(text=str(size), size_hint=(None, None), size=(84, 84), font_size=26)
             btn.bind(on_release=lambda _, s=size: self._select_size(s))
             self.size_buttons[size] = btn
             self.size_row.add_widget(btn)
 
         self.action_row = BoxLayout(
             orientation="horizontal",
-            spacing=12,
+            spacing=16,
             size_hint=(1, None),
-            height=54,
+            height=90,
         )
         self.content.add_widget(self.action_row)
 
-        self.start_button = Button(text="Start Game", size_hint=(0.6, 1))
+        self.start_button = Button(text="Start Game", size_hint=(0.6, 1), font_size=26)
         self.start_button.bind(on_release=lambda *_: self._start())
         self.action_row.add_widget(self.start_button)
 
-        self.cancel_button = Button(text="Cancel", size_hint=(0.4, 1))
+        self.cancel_button = Button(text="Cancel", size_hint=(0.4, 1), font_size=24)
         self.cancel_button.bind(on_release=lambda *_: self._cancel())
         self.action_row.add_widget(self.cancel_button)
 
@@ -120,6 +137,11 @@ class NewGameSettings(FloatLayout):
 
     def _refresh_buttons(self):
         self.size_value.text = f"{self.selected_size} x {self.selected_size} x {self.selected_size}"
+        button_count = len(self.size_buttons)
+        if button_count:
+            button_width = 84
+            spacing = self.size_row.spacing
+            self.size_row.width = (button_width * button_count) + (spacing * (button_count - 1))
         for size, btn in self.size_buttons.items():
             if size == self.selected_size:
                 btn.background_color = (0.2, 0.85, 0.8, 1)
@@ -140,14 +162,14 @@ class NewGameSettings(FloatLayout):
             self._overlay_rect = Rectangle()
         if not self._panel_rect:
             self._panel_rect = Rectangle()
-        panel_w = min(self.width * 0.8, 640)
-        panel_h = min(self.height * 0.75, 480)
+        panel_w = self.width * 0.5
+        panel_h = self.height * 0.5
         panel_x = self.center_x - panel_w / 2
         panel_y = self.center_y - panel_h / 2
         self.panel.pos = (panel_x, panel_y)
         self.panel.size = (panel_w, panel_h)
-        self.content.pos = self.panel.pos
-        self.content.size = self.panel.size
+        self.content_anchor.pos = self.panel.pos
+        self.content_anchor.size = self.panel.size
         self.content.do_layout()
         with self.canvas.before:
             overlay_alpha = 0.8 if self.visible else 0.0
