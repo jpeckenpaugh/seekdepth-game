@@ -1,12 +1,13 @@
 from kivy.app import App
 from kivy.animation import Animation
-from kivy.properties import ListProperty, NumericProperty
+from kivy.properties import NumericProperty, StringProperty
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
-from kivy.graphics import Color, Line, PopMatrix, PushMatrix, Rectangle, Rotate
+from kivy.graphics import Color, Line, Mesh
 from kivy.core.window import Window
+import math
 
 GRID_SIZE = 10
 LAYERS = 10
@@ -25,58 +26,177 @@ class CubeModel:
 
 
 class BoardWidget(Widget):
-    rotation_angle = NumericProperty(0.0)
-    rotation_axis = ListProperty([0.0, 0.0, 1.0])
+    yaw = NumericProperty(0.0)
+    pitch = NumericProperty(0.0)
+    view_name = StringProperty("Front")
+    layer = NumericProperty(0)
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         self.bind(
             pos=self._redraw,
             size=self._redraw,
-            rotation_angle=self._redraw,
-            rotation_axis=self._redraw,
+            yaw=self._redraw,
+            pitch=self._redraw,
+            view_name=self._redraw,
+            layer=self._redraw,
         )
 
     def _redraw(self, *args):
         self.canvas.clear()
         with self.canvas:
-            PushMatrix()
-            Rotate(angle=self.rotation_angle, axis=tuple(self.rotation_axis), origin=self.center)
-
-            cell = min(self.width, self.height) / GRID_SIZE
-            board_size = cell * GRID_SIZE
-            origin_x = self.center_x - board_size / 2
-            origin_y = self.center_y - board_size / 2
-
+            faces = self._cube_faces()
+            draw_faces = []
             max_dist = GRID_SIZE // 2 - 1
             center_a = GRID_SIZE // 2 - 1
             center_b = GRID_SIZE // 2
             min_gray = 0.2
 
-            # Concentric shading from center (dark) to edges (white).
-            for row in range(GRID_SIZE):
-                for col in range(GRID_SIZE):
-                    dist = max(
-                        min(abs(row - center_a), abs(row - center_b)),
-                        min(abs(col - center_a), abs(col - center_b)),
-                    )
-                    t = dist / max_dist
-                    gray = min_gray + (1.0 - min_gray) * t
-                    Color(gray, gray, gray)
-                    Rectangle(
-                        pos=(origin_x + col * cell, origin_y + row * cell),
-                        size=(cell, cell),
-                    )
+            for face in faces:
+                normal = face["normal"]
+                rn = self._rotate_normal(*normal)
+                if rn[2] >= 0:
+                    continue
+                shade = 0.55 + 0.45 * min(1.0, max(0.0, -rn[2]))
+                for row in range(GRID_SIZE):
+                    for col in range(GRID_SIZE):
+                        dist = max(
+                            min(abs(row - center_a), abs(row - center_b)),
+                            min(abs(col - center_a), abs(col - center_b)),
+                        )
+                        t = dist / max_dist
+                        base_gray = min_gray + (1.0 - min_gray) * t
+                        gray = max(0.0, min(1.0, base_gray * shade))
+                        quad, depth = self._face_cell_quad(face, row, col)
+                        draw_faces.append((depth, gray, quad))
 
-            # Grid lines on top.
+            draw_faces.sort(key=lambda item: item[0], reverse=True)
+            for _, gray, quad in draw_faces:
+                Color(gray, gray, gray)
+                self._draw_quad(quad)
+                Color(0.0, 0.0, 0.0)
+                self._draw_outline(quad)
+
             Color(0.0, 0.0, 0.0)
-            for i in range(GRID_SIZE + 1):
-                x = origin_x + i * cell
-                y = origin_y + i * cell
-                Line(points=[x, origin_y, x, origin_y + board_size], width=1)
-                Line(points=[origin_x, y, origin_x + board_size, y], width=1)
+            for line in self._cube_edges():
+                Line(points=line, width=2)
 
-            PopMatrix()
+    def _rotate_point(self, x, y, z):
+        half = GRID_SIZE / 2
+        x -= half
+        y -= half
+        z -= half
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
+        cos_yaw = math.cos(yaw)
+        sin_yaw = math.sin(yaw)
+        cos_pitch = math.cos(pitch)
+        sin_pitch = math.sin(pitch)
+        xz = x * cos_yaw + z * sin_yaw
+        zz = -x * sin_yaw + z * cos_yaw
+        yz = y * cos_pitch - zz * sin_pitch
+        zz2 = y * sin_pitch + zz * cos_pitch
+        return xz, yz, zz2
+
+    def _rotate_normal(self, x, y, z):
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
+        cos_yaw = math.cos(yaw)
+        sin_yaw = math.sin(yaw)
+        cos_pitch = math.cos(pitch)
+        sin_pitch = math.sin(pitch)
+        xz = x * cos_yaw + z * sin_yaw
+        zz = -x * sin_yaw + z * cos_yaw
+        yz = y * cos_pitch - zz * sin_pitch
+        zz2 = y * sin_pitch + zz * cos_pitch
+        return xz, yz, zz2
+
+    def _project(self, x, y, z):
+        rx, ry, rz = self._rotate_point(x, y, z)
+        fov = GRID_SIZE * 3.0
+        factor = fov / (fov + rz)
+        scale = min(self.width, self.height) / (GRID_SIZE * 2.2)
+        px = self.center_x + rx * scale * factor
+        py = self.center_y - ry * scale * factor
+        return px, py
+
+    def _project_with_depth(self, x, y, z):
+        rx, ry, rz = self._rotate_point(x, y, z)
+        fov = GRID_SIZE * 3.0
+        factor = fov / (fov + rz)
+        scale = min(self.width, self.height) / (GRID_SIZE * 2.2)
+        px = self.center_x + rx * scale * factor
+        py = self.center_y - ry * scale * factor
+        return px, py, rz
+
+    def _draw_quad(self, points):
+        vertices = [
+            points[0][0], points[0][1], 0.0, 0.0,
+            points[1][0], points[1][1], 1.0, 0.0,
+            points[2][0], points[2][1], 1.0, 1.0,
+            points[3][0], points[3][1], 0.0, 1.0,
+        ]
+        Mesh(vertices=vertices, indices=[0, 1, 2, 0, 2, 3], mode="triangles")
+
+    def _draw_outline(self, points):
+        Line(points=[
+            points[0][0], points[0][1],
+            points[1][0], points[1][1],
+            points[2][0], points[2][1],
+            points[3][0], points[3][1],
+            points[0][0], points[0][1],
+        ], width=1)
+
+    def _cube_edges(self):
+        corners = [
+            (0, 0, 0), (GRID_SIZE, 0, 0), (GRID_SIZE, GRID_SIZE, 0), (0, GRID_SIZE, 0),
+            (0, 0, GRID_SIZE), (GRID_SIZE, 0, GRID_SIZE), (GRID_SIZE, GRID_SIZE, GRID_SIZE), (0, GRID_SIZE, GRID_SIZE),
+        ]
+        edges = [
+            (0, 1), (1, 2), (2, 3), (3, 0),
+            (4, 5), (5, 6), (6, 7), (7, 4),
+            (0, 4), (1, 5), (2, 6), (3, 7),
+        ]
+        lines = []
+        for a, b in edges:
+            p0 = self._project(*corners[a])
+            p1 = self._project(*corners[b])
+            lines.append([p0[0], p0[1], p1[0], p1[1]])
+        return lines
+
+    def _cube_faces(self):
+        return [
+            {"origin": (0, 0, 0), "u": (1, 0, 0), "v": (0, 1, 0), "normal": (0, 0, -1)},
+            {"origin": (0, 0, GRID_SIZE), "u": (1, 0, 0), "v": (0, 1, 0), "normal": (0, 0, 1)},
+            {"origin": (0, 0, 0), "u": (0, 0, 1), "v": (0, 1, 0), "normal": (-1, 0, 0)},
+            {"origin": (GRID_SIZE, 0, 0), "u": (0, 0, 1), "v": (0, 1, 0), "normal": (1, 0, 0)},
+            {"origin": (0, 0, 0), "u": (1, 0, 0), "v": (0, 0, 1), "normal": (0, -1, 0)},
+            {"origin": (0, GRID_SIZE, 0), "u": (1, 0, 0), "v": (0, 0, 1), "normal": (0, 1, 0)},
+        ]
+
+    def _face_cell_quad(self, face, row, col):
+        ox, oy, oz = face["origin"]
+        ux, uy, uz = face["u"]
+        vx, vy, vz = face["v"]
+        x0 = ox + col * ux + row * vx
+        y0 = oy + col * uy + row * vy
+        z0 = oz + col * uz + row * vz
+        x1 = x0 + ux
+        y1 = y0 + uy
+        z1 = z0 + uz
+        x2 = x0 + ux + vx
+        y2 = y0 + uy + vy
+        z2 = z0 + uz + vz
+        x3 = x0 + vx
+        y3 = y0 + vy
+        z3 = z0 + vz
+        p0 = self._project_with_depth(x0, y0, z0)
+        p1 = self._project_with_depth(x1, y1, z1)
+        p2 = self._project_with_depth(x2, y2, z2)
+        p3 = self._project_with_depth(x3, y3, z3)
+        depth = (p0[2] + p1[2] + p2[2] + p3[2]) / 4.0
+        quad = [(p0[0], p0[1]), (p1[0], p1[1]), (p2[0], p2[1]), (p3[0], p3[1])]
+        return quad, depth
 
 
 class GameRoot(FloatLayout):
@@ -95,17 +215,8 @@ class GameRoot(FloatLayout):
             "Top": {"left": "Left", "right": "Right", "up": "Back", "down": "Front"},
             "Bottom": {"left": "Left", "right": "Right", "up": "Front", "down": "Back"},
         }
-        max_index = GRID_SIZE
-        self.view_axes = {
-            "Front": {"right": (1, 0, 0), "down": (0, 1, 0), "depth": (0, 0, 1), "origin": (1, 1, 1)},
-            "Back": {"right": (-1, 0, 0), "down": (0, 1, 0), "depth": (0, 0, -1), "origin": (max_index, 1, max_index)},
-            "Right": {"right": (0, 0, 1), "down": (0, 1, 0), "depth": (-1, 0, 0), "origin": (max_index, 1, 1)},
-            "Left": {"right": (0, 0, -1), "down": (0, 1, 0), "depth": (1, 0, 0), "origin": (1, 1, max_index)},
-            "Top": {"right": (-1, 0, 0), "down": (0, 0, 1), "depth": (0, 1, 0), "origin": (max_index, 1, 1)},
-            "Bottom": {"right": (1, 0, 0), "down": (0, 0, 1), "depth": (0, -1, 0), "origin": (1, max_index, 1)},
-        }
-
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        self.board.pitch = 20
         self.add_widget(self.board)
 
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
@@ -149,42 +260,31 @@ class GameRoot(FloatLayout):
             return
         current = self.view_names[self.view_index]
         next_view = self.view_transitions[current][direction]
-        axis, angle = self._rotation_axis_angle(direction)
         self.is_rotating = True
-        self.board.rotation_axis = axis
-        anim = Animation(rotation_angle=angle, duration=0.25, t="out_quad")
+        target_yaw = self.board.yaw
+        target_pitch = self.board.pitch
+        if direction == "left":
+            target_yaw += 90
+        elif direction == "right":
+            target_yaw -= 90
+        elif direction == "up":
+            target_pitch += 90
+        elif direction == "down":
+            target_pitch -= 90
+        anim = Animation(yaw=target_yaw, pitch=target_pitch, duration=0.25, t="out_quad")
         anim.bind(on_complete=lambda *_: self._finish_rotation(next_view))
         anim.start(self.board)
 
     def _finish_rotation(self, next_view):
         self.view_index = self.view_names.index(next_view)
-        self.board.rotation_angle = 0.0
         self.is_rotating = False
         self._refresh_status()
-
-    def _rotation_axis_angle(self, direction):
-        if direction in ("left", "right"):
-            axis = (0.0, 1.0, 0.0)
-            angle = 90 if direction == "left" else -90
-        else:
-            axis = (1.0, 0.0, 0.0)
-            angle = 90 if direction == "up" else -90
-        return axis, angle
-
-    def _cell_to_world(self, row, col, layer, view_name):
-        axes = self.view_axes[view_name]
-        ox, oy, oz = axes["origin"]
-        rx, ry, rz = axes["right"]
-        dx, dy, dz = axes["down"]
-        lx, ly, lz = axes["depth"]
-        x = ox + col * rx + row * dx + layer * lx
-        y = oy + col * ry + row * dy + layer * ly
-        z = oz + col * rz + row * dz + layer * lz
-        return (x, y, z)
 
     def _refresh_status(self):
         view = self.view_names[self.view_index]
         self.status.text = f"Layer Z: {self.z_layer}  |  View: {view}"
+        self.board.view_name = view
+        self.board.layer = self.z_layer
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         is_shift = "shift" in modifiers
