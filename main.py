@@ -423,7 +423,9 @@ class GameRoot(FloatLayout):
 
         self._add_arrows()
         Window.bind(on_key_down=self._on_key_down)
+        Window.bind(on_resize=lambda *_: self.board._redraw())
         self._refresh_status()
+        Clock.schedule_once(lambda *_: self.board._redraw(), 0)
 
     def _add_arrows(self):
         size = (50, 50)
@@ -530,6 +532,21 @@ class MyGame(App):
             Window.maximize()
         except Exception:
             pass
+        self._last_size = Window.size
+        self._stable_ticks = 0
+        Clock.schedule_interval(self._stabilize_layout, 0.05)
+
+    def _stabilize_layout(self, dt):
+        if Window.size == self._last_size:
+            self._stable_ticks += 1
+        else:
+            self._last_size = Window.size
+            self._stable_ticks = 0
+        if self.root:
+            self.root.board._redraw()
+        if self._stable_ticks >= 3:
+            return False
+        return True
 
 if __name__ == "__main__":
     MyGame().run()
