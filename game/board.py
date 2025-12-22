@@ -1,4 +1,6 @@
 import math
+import random
+from kivy.animation import Animation
 from kivy.clock import Clock
 from kivy.properties import ListProperty, NumericProperty, StringProperty
 from kivy.uix.widget import Widget
@@ -16,6 +18,7 @@ class BoardWidget(Widget):
     right_vec = ListProperty([1.0, 0.0, 0.0])
     view_name = StringProperty("Front")
     layer = NumericProperty(0)
+    shake_offset = ListProperty([0.0, 0.0])
 
     def __init__(self, grid_size, **kwargs):
         super().__init__(**kwargs)
@@ -32,6 +35,8 @@ class BoardWidget(Widget):
         self.removed_this_turn = []
         self.pending_removals = 0
         self.sequence_active = False
+        self.removal_pause_steps = 0
+        self._rumble_anim = None
         self.on_remove_one = None
         self.on_remove_done = None
         self.on_power_trigger = None
@@ -44,9 +49,11 @@ class BoardWidget(Widget):
             front_vec=self._redraw,
             up_vec=self._redraw,
             right_vec=self._redraw,
+            shake_offset=self._redraw,
             view_name=self._redraw,
             layer=self._redraw,
         )
+        self._shake_anim = None
 
     def _redraw(self, *args):
         self.canvas.clear()
@@ -136,6 +143,8 @@ class BoardWidget(Widget):
         scale = min(self.width, self.height) / (self.grid_size * 2.2)
         px = self.center_x + rx * scale * factor
         py = self.center_y - ry * scale * factor
+        px += self.shake_offset[0]
+        py += self.shake_offset[1]
         return px, py
 
     def _project_with_depth(self, x, y, z):
@@ -145,7 +154,31 @@ class BoardWidget(Widget):
         scale = min(self.width, self.height) / (self.grid_size * 2.2)
         px = self.center_x + rx * scale * factor
         py = self.center_y - ry * scale * factor
+        px += self.shake_offset[0]
+        py += self.shake_offset[1]
         return px, py, rz
+
+    def shake(self):
+        if self._shake_anim:
+            self._shake_anim.cancel(self)
+        offsets = [(6, 0), (-6, 0), (4, 3), (-4, -3), (2, 0), (0, 0)]
+        anim = None
+        for dx, dy in offsets:
+            step = Animation(shake_offset=[dx, dy], duration=0.03, t="out_quad")
+            anim = step if anim is None else anim + step
+        self._shake_anim = anim
+        anim.start(self)
+
+    def rumble(self):
+        if self._rumble_anim:
+            self._rumble_anim.cancel(self)
+        offsets = [(2, 0), (-2, 0), (1, 1), (-1, -1), (0, 0)]
+        anim = None
+        for dx, dy in offsets:
+            step = Animation(shake_offset=[dx, dy], duration=0.02, t="out_quad")
+            anim = step if anim is None else anim + step
+        self._rumble_anim = anim
+        anim.start(self)
 
     def _draw_quad(self, points):
         vertices = [
@@ -309,8 +342,13 @@ class BoardWidget(Widget):
             if not self.sequence_active:
                 self.sequence_active = True
             self.pending_removals += len(cells)
+            delay = 0.0
             for idx, cell in enumerate(cells):
-                Clock.schedule_once(lambda _, c=cell: self._remove_one(c), idx * 0.05)
+                delay += 0.05
+                if self.removal_pause_steps > 0:
+                    delay += self.removal_pause_steps * 0.05
+                    self.removal_pause_steps = 0
+                Clock.schedule_once(lambda _, c=cell: self._remove_one(c), delay)
 
     def _remove_one(self, cell):
         x, y, z = cell
@@ -318,6 +356,8 @@ class BoardWidget(Widget):
         if self.current_player_id is not None:
             self.cube_model.mark_neighbor_faces(x, y, z, self.current_player_id)
             self.removed_this_turn.append((x, y, z, self.current_player_id))
+        if self._adjacent_special(x, y, z) and self.cube_model.cell_types[z][y][x] == CellType.NORMAL:
+            self.rumble()
         self._trigger_multiplier(x, y, z)
         if self.on_remove_one:
             self.on_remove_one()
@@ -328,6 +368,21 @@ class BoardWidget(Widget):
             if self.on_remove_done:
                 self.on_remove_done()
         self._redraw()
+
+    def _adjacent_special(self, x, y, z):
+        for nx, ny, nz in [
+            (x, y, z - 1),
+            (x, y, z + 1),
+            (x - 1, y, z),
+            (x + 1, y, z),
+            (x, y - 1, z),
+            (x, y + 1, z),
+        ]:
+            if 0 <= nx < self.grid_size and 0 <= ny < self.grid_size and 0 <= nz < self.grid_size:
+                if self.cube_model.alive[nz][ny][nx]:
+                    if self.cube_model.cell_types[nz][ny][nx] != CellType.NORMAL:
+                        return True
+        return False
 
     def clear_turn_ghosts(self):
         self.removed_this_turn = []
@@ -367,9 +422,9 @@ class BoardWidget(Widget):
         cell_type = self.cube_model.cell_types[z][y][x]
         if cell_type == CellType.NORMAL:
             return
-        if cell_type in (CellType.MULTI_2X_POWER, CellType.MULTI_4X_POWER):
-            if self.on_power_trigger:
-                self.on_power_trigger(cell_type)
+        if self.on_power_trigger:
+            self.on_power_trigger(cell_type)
+        self.removal_pause_steps = max(self.removal_pause_steps, 4)
         axes = [self._normalize_axis(self.right_vec)]
         if cell_type in (CellType.MULTI_4X, CellType.MULTI_4X_POWER):
             axes.append(self._normalize_axis(self.up_vec))

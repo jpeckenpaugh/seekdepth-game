@@ -264,6 +264,7 @@ class GameRoot(FloatLayout):
         self._flash_active_player(0, flashes=1)
 
     def _on_power_trigger(self, cell_type):
+        self.board.shake()
         if self.current_player == 0:
             card = self.p1_card
             color = (0.2, 0.85, 0.8, 0.9)
