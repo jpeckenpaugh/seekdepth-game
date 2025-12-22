@@ -17,6 +17,21 @@ LAYERS = 10
 class CubeModel:
     def __init__(self, size):
         self.size = size
+        self.reset()
+
+    def _color_for(self, x, y, z):
+        center = (self.size - 1) / 2.0
+        dx = x - center
+        dy = y - center
+        dz = z - center
+        dist = math.sqrt(dx * dx + dy * dy + dz * dz)
+        max_dist = math.sqrt(3 * center * center)
+        t = dist / max_dist if max_dist else 0.0
+        gray = 1.0 * t
+        return (gray, gray, gray)
+
+    def reset(self):
+        size = self.size
         self.cells = [
             [
                 [{"pos": (x + 1, y + 1, z + 1)} for x in range(size)]
@@ -35,17 +50,6 @@ class CubeModel:
             ]
             for z in range(size)
         ]
-
-    def _color_for(self, x, y, z):
-        center = (self.size - 1) / 2.0
-        dx = x - center
-        dy = y - center
-        dz = z - center
-        dist = math.sqrt(dx * dx + dy * dy + dz * dz)
-        max_dist = math.sqrt(3 * center * center)
-        t = dist / max_dist if max_dist else 0.0
-        gray = 1.0 * t
-        return (gray, gray, gray)
 
     def remove(self, x, y, z):
         if 0 <= x < self.size and 0 <= y < self.size and 0 <= z < self.size:
@@ -67,6 +71,8 @@ class BoardWidget(Widget):
         self.cube_model = None
         self.hit_quads = []
         self.selected_face = None
+        self.on_remove_one = None
+        self.on_remove_done = None
         self.bind(
             pos=self._redraw,
             size=self._redraw,
@@ -368,12 +374,17 @@ class BoardWidget(Widget):
                 break
             cells.append((cx, cy, cz))
             step += 1
+        total = len(cells)
         for idx, cell in enumerate(cells):
-            Clock.schedule_once(lambda _, c=cell: self._remove_one(c), idx * 0.05)
+            Clock.schedule_once(lambda _, c=cell, i=idx, t=total: self._remove_one(c, i, t), idx * 0.05)
 
-    def _remove_one(self, cell):
+    def _remove_one(self, cell, idx, total):
         x, y, z = cell
         self.cube_model.remove(x, y, z)
+        if self.on_remove_one:
+            self.on_remove_one()
+        if self.on_remove_done and idx == total - 1:
+            self.on_remove_done()
         self._redraw()
 
     def _apply_light(self, base, brightness):
@@ -389,6 +400,8 @@ class BoardWidget(Widget):
 class GameRoot(FloatLayout):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
+        self.current_player = 0
+        self.scores = [0, 0]
         self.z_layer = 0
         self.view_names = ["Front", "Right", "Back", "Left", "Top", "Bottom"]
         self.view_index = 0
@@ -413,6 +426,8 @@ class GameRoot(FloatLayout):
         self.board.front_vec = list(self.front_vec)
         self.board.up_vec = list(self.up_vec)
         self.board.right_vec = list(self.right_vec)
+        self.board.on_remove_one = self._on_cube_removed
+        self.board.on_remove_done = self._advance_turn
         self.add_widget(self.board)
 
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
@@ -481,7 +496,8 @@ class GameRoot(FloatLayout):
 
     def _refresh_status(self):
         view = self.view_names[self.view_index]
-        self.status.text = f"View: {view}"
+        player = self.current_player + 1
+        self.status.text = f"Player {player} | P1: {self.scores[0]}  P2: {self.scores[1]}  | View: {view}"
         self.board.view_name = view
         self.board.layer = self.z_layer
 
@@ -525,7 +541,25 @@ class GameRoot(FloatLayout):
             self._rotate("left")
         elif key == 275:  # right
             self._rotate("right")
+        elif codepoint and codepoint.lower() == "n":
+            self._new_game()
         return True
+
+    def _on_cube_removed(self):
+        self.scores[self.current_player] += 1
+        self._refresh_status()
+
+    def _advance_turn(self):
+        self.current_player = 1 - self.current_player
+        self._refresh_status()
+
+    def _new_game(self):
+        self.cube.reset()
+        self.scores = [0, 0]
+        self.current_player = 0
+        self.board.selected_face = None
+        self.board._redraw()
+        self._refresh_status()
 
 
 class MyGame(App):
