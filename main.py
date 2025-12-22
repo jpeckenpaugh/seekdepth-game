@@ -339,13 +339,18 @@ class BoardWidget(Widget):
     def _is_selectable_by_view(self, cube):
         x, y, z = cube
         fx, fy, fz = self._view_forward()
-        fx, fy, fz = -fx, -fy, -fz
         ax, ay, az = abs(fx), abs(fy), abs(fz)
         if ax >= ay and ax >= az:
-            return x == (GRID_SIZE - 1 if fx > 0 else 0)
+            if fx > 0:
+                return not any(self.cube_model.alive[z][y][ix] for ix in range(0, x))
+            return not any(self.cube_model.alive[z][y][ix] for ix in range(x + 1, GRID_SIZE))
         if ay >= ax and ay >= az:
-            return y == (GRID_SIZE - 1 if fy > 0 else 0)
-        return z == (GRID_SIZE - 1 if fz > 0 else 0)
+            if fy > 0:
+                return not any(self.cube_model.alive[z][iy][x] for iy in range(0, y))
+            return not any(self.cube_model.alive[z][iy][x] for iy in range(y + 1, GRID_SIZE))
+        if fz > 0:
+            return not any(self.cube_model.alive[iz][y][x] for iz in range(0, z))
+        return not any(self.cube_model.alive[iz][y][x] for iz in range(z + 1, GRID_SIZE))
 
     def _view_forward(self):
         fx, fy, fz = self.front_vec
