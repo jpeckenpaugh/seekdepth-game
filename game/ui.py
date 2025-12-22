@@ -1,0 +1,333 @@
+import math
+import random
+from kivy.animation import Animation
+from kivy.clock import Clock
+from kivy.uix.floatlayout import FloatLayout
+from kivy.uix.label import Label
+from kivy.uix.widget import Widget
+from kivy.graphics import Color, Line, Rectangle
+from kivy.core.window import Window
+
+from .board import BoardWidget
+
+
+class BackgroundWidget(Widget):
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def _redraw(self, *args):
+        self.canvas.clear()
+        with self.canvas:
+            steps = 80
+            width = max(1, int(self.width))
+            height = max(1, int(self.height))
+            for i in range(steps):
+                t = i / (steps - 1)
+                r = 0.05 + 0.12 * t
+                g = 0.06 + 0.02 * t
+                b = 0.18 + 0.22 * t
+                Color(r, g, b)
+                x = self.x + width * t
+                y = self.y
+                w = width * (1 - t)
+                h = height * (1 - t)
+                Rectangle(pos=(x, y), size=(w, h))
+
+
+class ScoreCard(Widget):
+    def __init__(self, title, color, **kwargs):
+        super().__init__(**kwargs)
+        self.title = title
+        self.card_color = color
+        self.active = False
+        self.label = Label(color=(1, 1, 1, 1), font_size=60)
+        self.add_widget(self.label)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def set_score(self, score, wins):
+        self.label.text = f"{self.title}\nScore: {score}\nWins: {wins}"
+
+    def set_active(self, active):
+        self.active = active
+        self._redraw()
+
+    def _redraw(self, *args):
+        self.label.pos = self.pos
+        self.label.size = self.size
+        self.label.halign = "center"
+        self.label.valign = "middle"
+        self.label.text_size = self.size
+        self.canvas.before.clear()
+        with self.canvas.before:
+            r, g, b, a = self.card_color
+            bg_alpha = 0.3 if self.active else 0.15
+            Color(r, g, b, bg_alpha)
+            Rectangle(pos=self.pos, size=self.size)
+            border_alpha = 1.0 if self.active else 0.8
+            Color(r, g, b, border_alpha)
+            width = 3 if self.active else 2
+            Line(rectangle=(self.x, self.y, self.width, self.height), width=width)
+
+
+class GameRoot(FloatLayout):
+    def __init__(self, cube, grid_size, **kwargs):
+        super().__init__(**kwargs)
+        self.current_player = 0
+        self.scores = [0, 0]
+        self.z_layer = 0
+        self.grid_size = grid_size
+        self.view_names = ["Front", "Right", "Back", "Left", "Top", "Bottom"]
+        self.view_index = 0
+        self.is_rotating = False
+        self.cube = cube
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.pending_vectors = None
+        self.face_from_vec = {
+            (0, 0, 1): "Front",
+            (0, 0, -1): "Back",
+            (1, 0, 0): "Right",
+            (-1, 0, 0): "Left",
+            (0, -1, 0): "Top",
+            (0, 1, 0): "Bottom",
+        }
+
+        self.background = BackgroundWidget(size_hint=(1, 1))
+        self.add_widget(self.background)
+
+        self.board = BoardWidget(grid_size, size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
+        self.board.cube_model = self.cube
+        self.board.base_pitch = 20
+        self.board.pitch = 0
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
+        self.board.on_remove_one = self._on_cube_removed
+        self.board.on_remove_done = self._advance_turn
+        self.add_widget(self.board)
+
+        self.p1_card = ScoreCard(
+            "Player 1",
+            (0.2, 0.85, 0.8, 1),
+            size_hint=(None, None),
+            size=(440, 300),
+            pos_hint={"x": 0.02, "top": 0.98},
+        )
+        self.add_widget(self.p1_card)
+
+        self.p2_card = ScoreCard(
+            "Player 2",
+            (0.75, 0.45, 0.9, 1),
+            size_hint=(None, None),
+            size=(440, 300),
+            pos_hint={"right": 0.98, "top": 0.98},
+        )
+        self.add_widget(self.p2_card)
+
+        self._refresh_status()
+        Clock.schedule_once(lambda *_: self.board._redraw(), 0)
+        Window.bind(on_key_down=self._on_key_down)
+        Window.bind(on_resize=lambda *_: self.board._redraw())
+
+    def _on_key_down(self, window, key, scancode, codepoint, modifiers):
+        if key == 273:  # up
+            self._rotate("up")
+        elif key == 274:  # down
+            self._rotate("down")
+        elif key == 276:  # left
+            self._rotate("left")
+        elif key == 275:  # right
+            self._rotate("right")
+        elif codepoint and codepoint.lower() == "n":
+            self._new_game()
+        return True
+
+    def _rotate(self, direction):
+        if self.is_rotating:
+            return
+        self.is_rotating = True
+        axis, angle = self._rotation_axis_angle(direction)
+        target_front = self._rotate_vec(self.front_vec, axis, angle)
+        target_up = self._rotate_vec(self.up_vec, axis, angle)
+        target_right = self._rotate_vec(self.right_vec, axis, angle)
+        self.pending_vectors = (target_front, target_up, target_right)
+        anim = Animation(
+            front_vec=list(target_front),
+            up_vec=list(target_up),
+            right_vec=list(target_right),
+            duration=0.25,
+            t="out_quad",
+        )
+        anim.bind(on_complete=lambda *_: self._finish_rotation())
+        anim.start(self.board)
+
+    def _finish_rotation(self):
+        if self.pending_vectors:
+            self.front_vec, self.up_vec, self.right_vec = self.pending_vectors
+            self.pending_vectors = None
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
+        self.view_index = self.view_names.index(self.face_from_vec[self.front_vec])
+        self.is_rotating = False
+        self._refresh_status()
+
+    def _refresh_status(self):
+        self.board.view_name = self.view_names[self.view_index]
+        self.board.layer = self.z_layer
+        self.p1_card.set_score(self.scores[0], 0)
+        self.p2_card.set_score(self.scores[1], 0)
+        self.p1_card.set_active(self.current_player == 0)
+        self.p2_card.set_active(self.current_player == 1)
+        if self.current_player == 0:
+            self.board.select_color = (0.2, 0.85, 0.8)
+        elif self.current_player == 1:
+            self.board.select_color = (0.75, 0.45, 0.9)
+        else:
+            self.board.select_color = (1.0, 1.0, 1.0)
+
+    def _rotation_axis_angle(self, direction):
+        if direction in ("left", "right"):
+            axis = self.up_vec
+            angle = 90 if direction == "right" else -90
+        else:
+            axis = self.right_vec
+            angle = 90 if direction == "up" else -90
+        return axis, angle
+
+    def _rotate_vec(self, vec, axis, angle_deg):
+        angle = math.radians(angle_deg)
+        cos_a = math.cos(angle)
+        sin_a = math.sin(angle)
+        ax, ay, az = axis
+        vx, vy, vz = vec
+        dot = ax * vx + ay * vy + az * vz
+        cross_x = ay * vz - az * vy
+        cross_y = az * vx - ax * vz
+        cross_z = ax * vy - ay * vx
+        rx = vx * cos_a + cross_x * sin_a + ax * dot * (1 - cos_a)
+        ry = vy * cos_a + cross_y * sin_a + ay * dot * (1 - cos_a)
+        rz = vz * cos_a + cross_z * sin_a + az * dot * (1 - cos_a)
+        return (int(round(rx)), int(round(ry)), int(round(rz)))
+
+    def _on_cube_removed(self):
+        self.scores[self.current_player] += 1
+        self._refresh_status()
+
+    def _advance_turn(self):
+        self.current_player = 1 - self.current_player
+        self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
+        self.board._redraw()
+        self._flash_active_player(0, flashes=1)
+
+    def _new_game(self):
+        self.cube.reset()
+        self.scores = [0, 0]
+        self.current_player = -1
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.view_index = self.view_names.index("Front")
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
+        self.board.selected_cube = None
+        self._refresh_status()
+        self._animate_new_game()
+
+    def _animate_new_game(self):
+        size = self.cube.size
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    self.cube.set_alive(x, y, z, False)
+
+        center_a = (size // 2) - 1
+        center_b = size // 2
+        shells = {}
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    dist = max(
+                        min(abs(x - center_a), abs(x - center_b)),
+                        min(abs(y - center_a), abs(y - center_b)),
+                        min(abs(z - center_a), abs(z - center_b)),
+                    )
+                    shells.setdefault(dist, []).append((x, y, z))
+
+        shell_keys = sorted(shells.keys())
+        self._play_shell_sequence(shells, shell_keys, 0)
+
+    def _play_shell_sequence(self, shells, shell_keys, index):
+        if index >= len(shell_keys):
+            self._reset_view_orientation()
+            return
+        cells = shells[shell_keys[index]]
+        self._add_shell(cells)
+        if index == len(shell_keys) - 1:
+            self._reset_view_orientation()
+            return
+        Clock.schedule_once(lambda *_: self._shell_rotation("right", shells, shell_keys, index + 1), 0.15)
+
+    def _add_shell(self, cells):
+        for x, y, z in cells:
+            self.cube.set_alive(x, y, z, True)
+        self.board._redraw()
+
+    def _shell_rotation(self, direction, shells=None, shell_keys=None, next_index=None):
+        axis, angle = self._rotation_axis_angle(direction)
+        target_front = self._rotate_vec(self.front_vec, axis, angle)
+        target_up = self._rotate_vec(self.up_vec, axis, angle)
+        target_right = self._rotate_vec(self.right_vec, axis, angle)
+        anim = Animation(
+            front_vec=list(target_front),
+            up_vec=list(target_up),
+            right_vec=list(target_right),
+            duration=0.25,
+            t="out_quad",
+        )
+        if shells is not None and shell_keys is not None and next_index is not None:
+            anim.bind(
+                on_complete=lambda *_: self._after_shell_rotation(
+                    shells, shell_keys, next_index, target_front, target_up, target_right
+                )
+            )
+        anim.start(self.board)
+
+    def _after_shell_rotation(self, shells, shell_keys, next_index, front, up, right):
+        self.front_vec = front
+        self.up_vec = up
+        self.right_vec = right
+        self.board.front_vec = list(front)
+        self.board.up_vec = list(up)
+        self.board.right_vec = list(right)
+        self._play_shell_sequence(shells, shell_keys, next_index)
+
+    def _reset_view_orientation(self):
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
+        self.view_index = self.view_names.index("Front")
+        self._refresh_status()
+        self._pick_starting_player()
+
+    def _pick_starting_player(self):
+        self.current_player = random.choice([0, 1])
+        self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
+        self.board._redraw()
+        self._flash_active_player(0, flashes=2)
+
+    def _flash_active_player(self, step, flashes):
+        total_steps = flashes * 2
+        if step > total_steps:
+            self._refresh_status()
+            return
+        active = step % 2 == 0
+        self.p1_card.set_active(active and self.current_player == 0)
+        self.p2_card.set_active(active and self.current_player == 1)
+        Clock.schedule_once(lambda *_: self._flash_active_player(step + 1, flashes), 0.2)
