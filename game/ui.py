@@ -107,6 +107,33 @@ class ScoreCard(Widget):
                     Line(points=[x0, y0, x1, y1], width=2)
 
 
+class MultipliersCard(Widget):
+    def __init__(self, title, color, **kwargs):
+        super().__init__(**kwargs)
+        self.title = title
+        self.card_color = color
+        self.label = Label(color=(1, 1, 1, 1), font_size=28)
+        self.add_widget(self.label)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def set_text(self, text):
+        self.label.text = text
+
+    def _redraw(self, *args):
+        self.label.pos = self.pos
+        self.label.size = self.size
+        self.label.halign = "center"
+        self.label.valign = "middle"
+        self.label.text_size = self.size
+        self.canvas.before.clear()
+        with self.canvas.before:
+            r, g, b, a = self.card_color
+            Color(r, g, b, 0.12)
+            Rectangle(pos=self.pos, size=self.size)
+            Color(r, g, b, 0.8)
+            Line(rectangle=(self.x, self.y, self.width, self.height), width=2)
+
+
 class GameRoot(FloatLayout):
     def __init__(self, cube, grid_size, **kwargs):
         super().__init__(**kwargs)
@@ -125,6 +152,20 @@ class GameRoot(FloatLayout):
         self._shrink_frontier = set()
         self._shrink_removed = set()
         self.game_over = False
+        self.multiplier_counts = [
+            {
+                CellType.MULTI_2X: 0,
+                CellType.MULTI_4X: 0,
+                CellType.MULTI_2X_POWER: 0,
+                CellType.MULTI_4X_POWER: 0,
+            },
+            {
+                CellType.MULTI_2X: 0,
+                CellType.MULTI_4X: 0,
+                CellType.MULTI_2X_POWER: 0,
+                CellType.MULTI_4X_POWER: 0,
+            },
+        ]
         self.view_names = ["Front", "Right", "Back", "Left", "Top", "Bottom"]
         self.view_index = 0
         self.is_rotating = False
@@ -200,6 +241,24 @@ class GameRoot(FloatLayout):
             pos_hint={"right": 0.98, "top": 0.98},
         )
         self.add_widget(self.p2_card)
+
+        self.p1_multi = MultipliersCard(
+            "Multipliers",
+            (0.2, 0.85, 0.8, 1),
+            size_hint=(None, None),
+            size=(440, 180),
+            pos_hint={"x": 0.02, "top": 0.62},
+        )
+        self.add_widget(self.p1_multi)
+
+        self.p2_multi = MultipliersCard(
+            "Multipliers",
+            (0.75, 0.45, 0.9, 1),
+            size_hint=(None, None),
+            size=(440, 180),
+            pos_hint={"right": 0.98, "top": 0.62},
+        )
+        self.add_widget(self.p2_multi)
 
         self.settings = NewGameSettings(
             min_size=5,
@@ -297,6 +356,9 @@ class GameRoot(FloatLayout):
         self.p2_card.set_score(self.scores[1], self.wins[1])
         self.p1_card.set_active(self.current_player == 0)
         self.p2_card.set_active(self.current_player == 1)
+        if self.multipliers_enabled:
+            self.p1_multi.set_text(self._multiplier_text(0))
+            self.p2_multi.set_text(self._multiplier_text(1))
         if self.game_over:
             self.board.disabled = True
             self.board.input_enabled = False
@@ -365,9 +427,9 @@ class GameRoot(FloatLayout):
             return
         self._maybe_start_ai_turn(1.2 if self.demo_mode else 0.6)
 
-    def _on_power_trigger(self, cell_type):
+    def _on_power_trigger(self, cell_type, player_id):
         self.board.shake()
-        if self.current_player == 0:
+        if player_id == 0:
             card = self.p1_card
             color = (0.2, 0.85, 0.8, 0.9)
         else:
@@ -376,6 +438,9 @@ class GameRoot(FloatLayout):
         if cell_type == CellType.MULTI_4X_POWER:
             color = (1.0, 0.9, 0.2, 0.9)
         card.trigger_flash(color)
+        if player_id in (0, 1):
+            self.multiplier_counts[player_id][cell_type] += 1
+            self._refresh_status()
 
     def _new_game(self):
         self.cube.reset()
@@ -385,6 +450,20 @@ class GameRoot(FloatLayout):
         self._shrink_frontier = self._initial_shrink_frontier()
         self._shrink_removed = set()
         self.game_over = False
+        self.multiplier_counts = [
+            {
+                CellType.MULTI_2X: 0,
+                CellType.MULTI_4X: 0,
+                CellType.MULTI_2X_POWER: 0,
+                CellType.MULTI_4X_POWER: 0,
+            },
+            {
+                CellType.MULTI_2X: 0,
+                CellType.MULTI_4X: 0,
+                CellType.MULTI_2X_POWER: 0,
+                CellType.MULTI_4X_POWER: 0,
+            },
+        ]
         self.front_vec = (0, 0, 1)
         self.up_vec = (0, -1, 0)
         self.right_vec = (1, 0, 0)
@@ -443,6 +522,7 @@ class GameRoot(FloatLayout):
         self._set_board_visible(True)
         self._set_cards_visible(True)
         self._set_hint_visible(True)
+        self._set_multiplier_cards_visible(self.multipliers_enabled)
         self._new_game()
 
     def _start_demo_game(self, size, multipliers_enabled, multiplier_density, crumble_rate):
@@ -467,6 +547,7 @@ class GameRoot(FloatLayout):
         self._set_board_visible(True)
         self._set_cards_visible(True)
         self._set_hint_visible(True)
+        self._set_multiplier_cards_visible(self.multipliers_enabled)
         self._new_game()
 
     def _set_board_visible(self, visible):
@@ -479,10 +560,18 @@ class GameRoot(FloatLayout):
         self.p2_card.opacity = alpha
         self.p1_card.disabled = not visible
         self.p2_card.disabled = not visible
+        self._set_multiplier_cards_visible(visible and self.multipliers_enabled)
 
     def _set_hint_visible(self, visible):
         self.hint_label.opacity = 1.0 if visible else 0.0
         self.hint_label.disabled = not visible
+
+    def _set_multiplier_cards_visible(self, visible):
+        alpha = 1.0 if visible else 0.0
+        self.p1_multi.opacity = alpha
+        self.p2_multi.opacity = alpha
+        self.p1_multi.disabled = not visible
+        self.p2_multi.disabled = not visible
 
     def _set_endgame_visible(self, visible):
         self.endgame_label.opacity = 1.0 if visible else 0.0
@@ -573,6 +662,14 @@ class GameRoot(FloatLayout):
         if ay >= ax and ay >= az:
             return (0, -int(round(fy)), 0)
         return (0, 0, -int(round(fz)))
+
+    def _multiplier_text(self, player_id):
+        counts = self.multiplier_counts[player_id]
+        return (
+            "Multipliers\n"
+            f"2x: {counts[CellType.MULTI_2X]}   4x: {counts[CellType.MULTI_4X]}\n"
+            f"2xP: {counts[CellType.MULTI_2X_POWER]}   4xP: {counts[CellType.MULTI_4X_POWER]}"
+        )
 
     def _check_game_over(self):
         if self.board.has_selectable_moves():

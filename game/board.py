@@ -580,7 +580,7 @@ class BoardWidget(Widget):
         if cell_type == CellType.NORMAL:
             return
         if self.on_power_trigger:
-            self.on_power_trigger(cell_type)
+            self.on_power_trigger(cell_type, self.current_player_id)
         self.removal_pause_steps = max(self.removal_pause_steps, 4)
         axes = [self._normalize_axis(self.right_vec)]
         if cell_type in (CellType.MULTI_4X, CellType.MULTI_4X_POWER):
