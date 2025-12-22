@@ -8,7 +8,7 @@ from game.ui import GameRoot
 GRID_SIZE = 10
 
 
-class MyGame(App):
+class SeekDepth(App):
     def build(self):
         self.cube = CubeModel(GRID_SIZE)
         return GameRoot(self.cube, GRID_SIZE)
@@ -38,4 +38,4 @@ class MyGame(App):
 
 
 if __name__ == "__main__":
-    MyGame().run()
+    SeekDepth().run()
