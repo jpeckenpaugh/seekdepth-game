@@ -9,6 +9,7 @@ from kivy.graphics import Color, Line, Rectangle
 from kivy.core.window import Window
 
 from .board import BoardWidget
+from .model import CellType
 
 
 class BackgroundWidget(Widget):
@@ -41,6 +42,9 @@ class ScoreCard(Widget):
         self.title = title
         self.card_color = color
         self.active = False
+        self.flash_active = False
+        self.flash_color = (1.0, 1.0, 1.0, 1.0)
+        self.flash_lines = []
         self.label = Label(color=(1, 1, 1, 1), font_size=60)
         self.add_widget(self.label)
         self.bind(pos=self._redraw, size=self._redraw)
@@ -50,6 +54,33 @@ class ScoreCard(Widget):
 
     def set_active(self, active):
         self.active = active
+        self._redraw()
+
+    def trigger_flash(self, color, duration=0.3):
+        self.flash_active = True
+        self.flash_color = color
+        self._build_flash_lines()
+        self._redraw()
+        Clock.schedule_once(lambda *_: self._clear_flash(), duration)
+
+    def _build_flash_lines(self):
+        self.flash_lines = []
+        cx = self.center_x
+        cy = self.center_y
+        radius = min(self.width, self.height) * 0.35
+        for _ in range(10):
+            angle = random.uniform(0, math.pi * 2)
+            inner = radius * 0.4
+            outer = radius
+            x0 = cx + math.cos(angle) * inner
+            y0 = cy + math.sin(angle) * inner
+            x1 = cx + math.cos(angle) * outer
+            y1 = cy + math.sin(angle) * outer
+            self.flash_lines.append((x0, y0, x1, y1))
+
+    def _clear_flash(self):
+        self.flash_active = False
+        self.flash_lines = []
         self._redraw()
 
     def _redraw(self, *args):
@@ -68,6 +99,11 @@ class ScoreCard(Widget):
             Color(r, g, b, border_alpha)
             width = 3 if self.active else 2
             Line(rectangle=(self.x, self.y, self.width, self.height), width=width)
+            if self.flash_active:
+                fr, fg, fb, fa = self.flash_color
+                Color(fr, fg, fb, fa)
+                for x0, y0, x1, y1 in self.flash_lines:
+                    Line(points=[x0, y0, x1, y1], width=2)
 
 
 class GameRoot(FloatLayout):
@@ -106,6 +142,7 @@ class GameRoot(FloatLayout):
         self.board.right_vec = list(self.right_vec)
         self.board.on_remove_one = self._on_cube_removed
         self.board.on_remove_done = self._advance_turn
+        self.board.on_power_trigger = self._on_power_trigger
         self.add_widget(self.board)
 
         self.p1_card = ScoreCard(
@@ -221,6 +258,17 @@ class GameRoot(FloatLayout):
         self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
         self.board._redraw()
         self._flash_active_player(0, flashes=1)
+
+    def _on_power_trigger(self, cell_type):
+        if self.current_player == 0:
+            card = self.p1_card
+            color = (0.2, 0.85, 0.8, 0.9)
+        else:
+            card = self.p2_card
+            color = (0.75, 0.45, 0.9, 0.9)
+        if cell_type == CellType.MULTI_4X_POWER:
+            color = (1.0, 0.9, 0.2, 0.9)
+        card.trigger_flash(color)
 
     def _new_game(self):
         self.cube.reset()

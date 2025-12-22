@@ -4,6 +4,8 @@ from kivy.properties import ListProperty, NumericProperty, StringProperty
 from kivy.uix.widget import Widget
 from kivy.graphics import Color, Line, Mesh, Rectangle
 
+from game.model import CellType
+
 
 class BoardWidget(Widget):
     yaw = NumericProperty(0.0)
@@ -24,6 +26,7 @@ class BoardWidget(Widget):
         self.select_color = (1.0, 1.0, 1.0)
         self.on_remove_one = None
         self.on_remove_done = None
+        self.on_power_trigger = None
         self.bind(
             pos=self._redraw,
             size=self._redraw,
@@ -262,19 +265,20 @@ class BoardWidget(Widget):
         fx, fy, fz = self.front_vec
         return self._normalize_vec((fx, fy, fz))
 
-    def _remove_ray(self, x, y, z, normal):
+    def _remove_ray(self, x, y, z, normal, ignore_gaps=False, start_offset=0):
         dx, dy, dz = (-normal[0], -normal[1], -normal[2])
         cells = []
-        step = 0
+        step = start_offset
         while True:
             cx = x + dx * step
             cy = y + dy * step
             cz = z + dz * step
             if cx < 0 or cx >= self.grid_size or cy < 0 or cy >= self.grid_size or cz < 0 or cz >= self.grid_size:
                 break
-            if not self.cube_model.alive[cz][cy][cx]:
+            if self.cube_model.alive[cz][cy][cx]:
+                cells.append((cx, cy, cz))
+            elif not ignore_gaps:
                 break
-            cells.append((cx, cy, cz))
             step += 1
         total = len(cells)
         for idx, cell in enumerate(cells):
@@ -283,11 +287,33 @@ class BoardWidget(Widget):
     def _remove_one(self, cell, idx, total):
         x, y, z = cell
         self.cube_model.remove(x, y, z)
+        self._trigger_multiplier(x, y, z)
         if self.on_remove_one:
             self.on_remove_one()
         if self.on_remove_done and idx == total - 1:
             self.on_remove_done()
         self._redraw()
+
+    def _trigger_multiplier(self, x, y, z):
+        cell_type = self.cube_model.cell_types[z][y][x]
+        if cell_type == CellType.NORMAL:
+            return
+        if cell_type in (CellType.MULTI_2X_POWER, CellType.MULTI_4X_POWER):
+            if self.on_power_trigger:
+                self.on_power_trigger(cell_type)
+        axes = [self._normalize_axis(self.right_vec)]
+        if cell_type in (CellType.MULTI_4X, CellType.MULTI_4X_POWER):
+            axes.append(self._normalize_axis(self.up_vec))
+        ignore_gaps = cell_type in (CellType.MULTI_2X_POWER, CellType.MULTI_4X_POWER)
+        for axis in axes:
+            if axis == (0, 0, 0):
+                continue
+            self._remove_ray(x, y, z, axis, ignore_gaps=ignore_gaps, start_offset=1)
+            self._remove_ray(x, y, z, (-axis[0], -axis[1], -axis[2]), ignore_gaps=ignore_gaps, start_offset=1)
+
+    def _normalize_axis(self, vec):
+        x, y, z = vec
+        return (int(round(x)), int(round(y)), int(round(z)))
 
     def _apply_light(self, base, brightness):
         yellow = (1.0, 0.9, 0.4)
