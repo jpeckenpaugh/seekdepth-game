@@ -103,8 +103,8 @@ class BoardWidget(Widget):
                 Color(0.0, 0.0, 0.0)
                 self._draw_outline(quad)
                 if self.selected_face == (cube, normal):
-                    Color(1.0, 0.9, 0.2)
-                    self._draw_outline(quad, width=2)
+                    Color(1.0 - color[0], 1.0 - color[1], 1.0 - color[2])
+                    self._draw_quad(quad)
 
             self.hit_quads = draw_faces
 
@@ -285,7 +285,9 @@ class BoardWidget(Widget):
         px, py = pos
         for _, _, quad, cube, normal in reversed(self.hit_quads):
             if self._point_in_quad(px, py, quad):
-                return (cube, normal)
+                if self._is_selectable_by_view(cube):
+                    return (cube, normal)
+                return None
         return None
 
     def _point_in_quad(self, px, py, quad):
@@ -316,6 +318,30 @@ class BoardWidget(Widget):
         u = (dot11 * dot02 - dot01 * dot12) * inv
         v = (dot00 * dot12 - dot01 * dot02) * inv
         return u >= 0 and v >= 0 and (u + v) <= 1
+
+    def _is_selectable_by_view(self, cube):
+        x, y, z = cube
+        fx, fy, fz = self._view_forward()
+        ax, ay, az = abs(fx), abs(fy), abs(fz)
+        if ax >= ay and ax >= az:
+            return x == (GRID_SIZE - 1 if fx > 0 else 0)
+        if ay >= ax and ay >= az:
+            return y == (GRID_SIZE - 1 if fy > 0 else 0)
+        return z == (GRID_SIZE - 1 if fz > 0 else 0)
+
+    def _view_forward(self):
+        yaw = math.radians(self.yaw)
+        pitch = math.radians(self.pitch)
+        cos_yaw = math.cos(yaw)
+        sin_yaw = math.sin(yaw)
+        cos_pitch = math.cos(pitch)
+        sin_pitch = math.sin(pitch)
+        vx, vy, vz = 0.0, 0.0, -1.0
+        vy2 = vy * cos_pitch + vz * sin_pitch
+        vz2 = -vy * sin_pitch + vz * cos_pitch
+        vx3 = vx * cos_yaw + vz2 * sin_yaw
+        vz3 = -vx * sin_yaw + vz2 * cos_yaw
+        return (vx3, vy2, vz3)
 
     def _remove_ray(self, x, y, z, normal):
         dx, dy, dz = (-normal[0], -normal[1], -normal[2])
@@ -355,17 +381,20 @@ class GameRoot(FloatLayout):
         self.view_index = 0
         self.is_rotating = False
         self.cube = CubeModel(GRID_SIZE)
-        self.view_transitions = {
-            "Front": {"left": "Right", "right": "Left", "up": "Bottom", "down": "Top"},
-            "Back": {"left": "Left", "right": "Right", "up": "Bottom", "down": "Top"},
-            "Left": {"left": "Front", "right": "Back", "up": "Bottom", "down": "Top"},
-            "Right": {"left": "Back", "right": "Front", "up": "Bottom", "down": "Top"},
-            "Top": {"left": "Right", "right": "Left", "up": "Front", "down": "Back"},
-            "Bottom": {"left": "Right", "right": "Left", "up": "Back", "down": "Front"},
+        self.front_vec = (0, 0, 1)
+        self.up_vec = (0, -1, 0)
+        self.right_vec = (1, 0, 0)
+        self.face_from_vec = {
+            (0, 0, 1): "Front",
+            (0, 0, -1): "Back",
+            (1, 0, 0): "Right",
+            (-1, 0, 0): "Left",
+            (0, -1, 0): "Top",
+            (0, 1, 0): "Bottom",
         }
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
-        self.board.pitch = 12
+        self.board.pitch = 20
         self.add_widget(self.board)
 
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
@@ -404,8 +433,6 @@ class GameRoot(FloatLayout):
         if self.is_rotating:
             return
         self.is_rotating = True
-        current = self.view_names[self.view_index]
-        next_view = self.view_transitions[current][direction]
         target_yaw = self.board.yaw
         target_pitch = self.board.pitch
         if direction == "left":
@@ -417,11 +444,12 @@ class GameRoot(FloatLayout):
         elif direction == "down":
             target_pitch -= 90
         anim = Animation(yaw=target_yaw, pitch=target_pitch, duration=0.25, t="out_quad")
-        anim.bind(on_complete=lambda *_: self._finish_rotation(next_view))
+        anim.bind(on_complete=lambda *_: self._finish_rotation(direction))
         anim.start(self.board)
 
-    def _finish_rotation(self, next_view):
-        self.view_index = self.view_names.index(next_view)
+    def _finish_rotation(self, direction):
+        self._rotate_orientation(direction)
+        self.view_index = self.view_names.index(self.face_from_vec[self.front_vec])
         self.is_rotating = False
         self._refresh_status()
 
@@ -430,6 +458,32 @@ class GameRoot(FloatLayout):
         self.status.text = f"View: {view}"
         self.board.view_name = view
         self.board.layer = self.z_layer
+
+    def _rotate_orientation(self, direction):
+        if direction in ("left", "right"):
+            axis = self.up_vec
+            angle = 90 if direction == "right" else -90
+        else:
+            axis = self.right_vec
+            angle = 90 if direction == "up" else -90
+        self.front_vec = self._rotate_vec(self.front_vec, axis, angle)
+        self.up_vec = self._rotate_vec(self.up_vec, axis, angle)
+        self.right_vec = self._rotate_vec(self.right_vec, axis, angle)
+
+    def _rotate_vec(self, vec, axis, angle_deg):
+        angle = math.radians(angle_deg)
+        cos_a = math.cos(angle)
+        sin_a = math.sin(angle)
+        ax, ay, az = axis
+        vx, vy, vz = vec
+        dot = ax * vx + ay * vy + az * vz
+        cross_x = ay * vz - az * vy
+        cross_y = az * vx - ax * vz
+        cross_z = ax * vy - ay * vx
+        rx = vx * cos_a + cross_x * sin_a + ax * dot * (1 - cos_a)
+        ry = vy * cos_a + cross_y * sin_a + ay * dot * (1 - cos_a)
+        rz = vz * cos_a + cross_z * sin_a + az * dot * (1 - cos_a)
+        return (int(round(rx)), int(round(ry)), int(round(rz)))
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         if key == 273:  # up
