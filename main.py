@@ -412,9 +412,9 @@ class BackgroundWidget(Widget):
     def _redraw(self, *args):
         self.canvas.clear()
         with self.canvas:
-            steps = 20
             width = max(1, int(self.width))
             height = max(1, int(self.height))
+            steps = 80
             for i in range(steps):
                 t = i / (steps - 1)
                 r = 0.05 + 0.12 * t
