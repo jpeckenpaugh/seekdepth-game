@@ -219,6 +219,7 @@ class GameRoot(FloatLayout):
             pos_hint={"center_x": 0.5, "center_y": 0.5},
         )
         self.endgame_label.opacity = 0.0
+        self.endgame_label.disabled = True
         self.endgame_label.halign = "center"
         self.endgame_label.valign = "middle"
         self.endgame_label.text_size = self.endgame_label.size
@@ -580,6 +581,14 @@ class GameRoot(FloatLayout):
     def _set_endgame_visible(self, visible):
         self.endgame_label.opacity = 1.0 if visible else 0.0
         self.endgame_label.disabled = not visible
+        if visible:
+            self.endgame_label.size_hint = (0.9, None)
+            self.endgame_label.height = 240
+            self.endgame_label.pos_hint = {"center_x": 0.5, "center_y": 0.5}
+        else:
+            self.endgame_label.size_hint = (None, None)
+            self.endgame_label.size = (0, 0)
+            self.endgame_label.pos = (-1000, -1000)
 
     def _ai_enabled(self):
         return self.player_count == 1 or self.demo_mode
