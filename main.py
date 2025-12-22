@@ -22,7 +22,7 @@ class SeekDepth(App):
         self._stable_ticks = 0
         Clock.schedule_interval(self._stabilize_layout, 0.05)
         if self.root:
-            self.root._new_game()
+            self.root._open_settings()
 
     def _stabilize_layout(self, dt):
         if Window.size == self._last_size:

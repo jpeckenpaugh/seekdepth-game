@@ -1,4 +1,4 @@
-from kivy.graphics import Color, Rectangle
+from kivy.graphics import Color, Line, Rectangle
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
@@ -24,15 +24,31 @@ class NewGameSettings(FloatLayout):
         self.panel = FloatLayout(size_hint=(None, None))
         self.add_widget(self.panel)
 
+        self.content = BoxLayout(
+            orientation="vertical",
+            spacing=12,
+            padding=(24, 24),
+            size_hint=(1, 1),
+        )
+        self.panel.add_widget(self.content)
+
         self.title = Label(
-            text="New Game",
-            font_size=34,
+            text="SeekDepth",
+            font_size=56,
             color=(1, 1, 1, 1),
             size_hint=(1, None),
-            height=40,
-            pos_hint={"top": 0.92},
+            height=64,
         )
-        self.panel.add_widget(self.title)
+        self.content.add_widget(self.title)
+
+        self.subtitle = Label(
+            text="A 3D cascade puzzler",
+            font_size=24,
+            color=(0.7, 0.78, 0.92, 1),
+            size_hint=(1, None),
+            height=32,
+        )
+        self.content.add_widget(self.subtitle)
 
         self.size_label = Label(
             text="Board Size",
@@ -40,18 +56,25 @@ class NewGameSettings(FloatLayout):
             color=(0.85, 0.88, 0.95, 1),
             size_hint=(1, None),
             height=30,
-            pos_hint={"center_y": 0.68},
         )
-        self.panel.add_widget(self.size_label)
+        self.content.add_widget(self.size_label)
+
+        self.size_value = Label(
+            text="10 x 10 x 10",
+            font_size=28,
+            color=(0.9, 0.95, 1, 1),
+            size_hint=(1, None),
+            height=34,
+        )
+        self.content.add_widget(self.size_value)
 
         self.size_row = BoxLayout(
             orientation="horizontal",
             spacing=8,
-            size_hint=(0.9, None),
+            size_hint=(1, None),
             height=52,
-            pos_hint={"center_x": 0.5, "center_y": 0.55},
         )
-        self.panel.add_widget(self.size_row)
+        self.content.add_widget(self.size_row)
 
         for size in range(self.min_size, self.max_size + 1):
             btn = Button(text=str(size), size_hint=(None, None), size=(52, 52))
@@ -62,11 +85,10 @@ class NewGameSettings(FloatLayout):
         self.action_row = BoxLayout(
             orientation="horizontal",
             spacing=12,
-            size_hint=(0.8, None),
+            size_hint=(1, None),
             height=54,
-            pos_hint={"center_x": 0.5, "y": 0.1},
         )
-        self.panel.add_widget(self.action_row)
+        self.content.add_widget(self.action_row)
 
         self.start_button = Button(text="Start Game", size_hint=(0.6, 1))
         self.start_button.bind(on_release=lambda *_: self._start())
@@ -97,6 +119,7 @@ class NewGameSettings(FloatLayout):
         self._refresh_buttons()
 
     def _refresh_buttons(self):
+        self.size_value.text = f"{self.selected_size} x {self.selected_size} x {self.selected_size}"
         for size, btn in self.size_buttons.items():
             if size == self.selected_size:
                 btn.background_color = (0.2, 0.85, 0.8, 1)
@@ -117,21 +140,33 @@ class NewGameSettings(FloatLayout):
             self._overlay_rect = Rectangle()
         if not self._panel_rect:
             self._panel_rect = Rectangle()
-        panel_w = min(self.width * 0.7, 520)
-        panel_h = min(self.height * 0.6, 360)
+        panel_w = min(self.width * 0.8, 640)
+        panel_h = min(self.height * 0.75, 480)
         panel_x = self.center_x - panel_w / 2
         panel_y = self.center_y - panel_h / 2
         self.panel.pos = (panel_x, panel_y)
         self.panel.size = (panel_w, panel_h)
+        self.content.pos = self.panel.pos
+        self.content.size = self.panel.size
+        self.content.do_layout()
         with self.canvas.before:
-            overlay_alpha = 0.7 if self.visible else 0.0
+            overlay_alpha = 0.8 if self.visible else 0.0
             Color(0.02, 0.03, 0.06, overlay_alpha)
             self._overlay_rect.pos = self.pos
             self._overlay_rect.size = self.size
-            panel_alpha = 0.95 if self.visible else 0.0
-            Color(0.08, 0.1, 0.18, panel_alpha)
+            panel_alpha = 0.97 if self.visible else 0.0
+            Color(0.06, 0.08, 0.14, panel_alpha)
             self._panel_rect.pos = (panel_x, panel_y)
             self._panel_rect.size = (panel_w, panel_h)
+            Color(0.18, 0.22, 0.3, panel_alpha)
+            Rectangle(pos=(panel_x + 6, panel_y + 6), size=(panel_w - 12, panel_h - 12))
+            Color(0.3, 0.4, 0.55, panel_alpha)
+            Line(rectangle=(panel_x, panel_y, panel_w, panel_h), width=2)
+
+        for label in (self.title, self.subtitle, self.size_label, self.size_value):
+            label.text_size = label.size
+            label.halign = "center"
+            label.valign = "middle"
 
     def on_touch_down(self, touch):
         if not self.visible:

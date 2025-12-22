@@ -179,6 +179,9 @@ class GameRoot(FloatLayout):
         Clock.schedule_once(lambda *_: self.board._redraw(), 0)
         Window.bind(on_key_down=self._on_key_down)
         Window.bind(on_resize=lambda *_: self.board._redraw())
+        Clock.schedule_once(lambda *_: self._open_settings(), 0)
+        self._set_board_visible(False)
+        self._set_cards_visible(False)
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         if self.settings.visible:
@@ -316,6 +319,10 @@ class GameRoot(FloatLayout):
         self._animate_new_game()
 
     def _open_settings(self):
+        self.current_player = -1
+        self._refresh_status()
+        self._set_board_visible(False)
+        self._set_cards_visible(False)
         self.settings.show(self.grid_size)
 
     def _close_settings(self):
@@ -328,7 +335,20 @@ class GameRoot(FloatLayout):
             self.cube = CubeModel(size)
             self.board.cube_model = self.cube
             self.board.grid_size = size
+        self._set_board_visible(True)
+        self._set_cards_visible(True)
         self._new_game()
+
+    def _set_board_visible(self, visible):
+        self.board.opacity = 1.0 if visible else 0.0
+        self.board.disabled = not visible
+
+    def _set_cards_visible(self, visible):
+        alpha = 1.0 if visible else 0.0
+        self.p1_card.opacity = alpha
+        self.p2_card.opacity = alpha
+        self.p1_card.disabled = not visible
+        self.p2_card.disabled = not visible
 
     def _animate_new_game(self):
         size = self.cube.size
