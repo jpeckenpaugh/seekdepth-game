@@ -1,7 +1,7 @@
 from kivy.app import App
 from kivy.animation import Animation
 from kivy.clock import Clock
-from kivy.properties import NumericProperty, StringProperty
+from kivy.properties import ListProperty, NumericProperty, StringProperty
 from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
 from kivy.uix.label import Label
@@ -55,6 +55,10 @@ class CubeModel:
 class BoardWidget(Widget):
     yaw = NumericProperty(0.0)
     pitch = NumericProperty(0.0)
+    base_pitch = NumericProperty(0.0)
+    front_vec = ListProperty([0.0, 0.0, 1.0])
+    up_vec = ListProperty([0.0, -1.0, 0.0])
+    right_vec = ListProperty([1.0, 0.0, 0.0])
     view_name = StringProperty("Front")
     layer = NumericProperty(0)
 
@@ -68,6 +72,10 @@ class BoardWidget(Widget):
             size=self._redraw,
             yaw=self._redraw,
             pitch=self._redraw,
+            base_pitch=self._redraw,
+            front_vec=self._redraw,
+            up_vec=self._redraw,
+            right_vec=self._redraw,
             view_name=self._redraw,
             layer=self._redraw,
         )
@@ -129,30 +137,39 @@ class BoardWidget(Widget):
         x -= half
         y -= half
         z -= half
-        yaw = math.radians(self.yaw)
-        pitch = math.radians(self.pitch)
-        cos_yaw = math.cos(yaw)
-        sin_yaw = math.sin(yaw)
-        cos_pitch = math.cos(pitch)
-        sin_pitch = math.sin(pitch)
-        xz = x * cos_yaw + z * sin_yaw
-        zz = -x * sin_yaw + z * cos_yaw
-        yz = y * cos_pitch - zz * sin_pitch
-        zz2 = y * sin_pitch + zz * cos_pitch
-        return xz, yz, zz2
+        right, up, front = self._basis_vectors()
+        xz = x * right[0] + y * right[1] + z * right[2]
+        yz = x * up[0] + y * up[1] + z * up[2]
+        zz = x * front[0] + y * front[1] + z * front[2]
+        return self._apply_base_pitch(xz, yz, zz)
 
     def _rotate_normal(self, x, y, z):
-        yaw = math.radians(self.yaw)
-        pitch = math.radians(self.pitch)
-        cos_yaw = math.cos(yaw)
-        sin_yaw = math.sin(yaw)
+        right, up, front = self._basis_vectors()
+        xz = x * right[0] + y * right[1] + z * right[2]
+        yz = x * up[0] + y * up[1] + z * up[2]
+        zz = x * front[0] + y * front[1] + z * front[2]
+        return self._apply_base_pitch(xz, yz, zz)
+
+    def _apply_base_pitch(self, x, y, z):
+        pitch = math.radians(self.base_pitch)
         cos_pitch = math.cos(pitch)
         sin_pitch = math.sin(pitch)
-        xz = x * cos_yaw + z * sin_yaw
-        zz = -x * sin_yaw + z * cos_yaw
-        yz = y * cos_pitch - zz * sin_pitch
-        zz2 = y * sin_pitch + zz * cos_pitch
-        return xz, yz, zz2
+        yz = y * cos_pitch - z * sin_pitch
+        zz = y * sin_pitch + z * cos_pitch
+        return x, yz, zz
+
+    def _basis_vectors(self):
+        right = self._normalize_vec(self.right_vec)
+        up = self._normalize_vec(self.up_vec)
+        front = self._normalize_vec(self.front_vec)
+        return right, up, front
+
+    def _normalize_vec(self, vec):
+        x, y, z = vec
+        length = math.sqrt(x * x + y * y + z * z)
+        if length == 0:
+            return (0.0, 0.0, 1.0)
+        return (x / length, y / length, z / length)
 
     def _project(self, x, y, z):
         rx, ry, rz = self._rotate_point(x, y, z)
@@ -330,18 +347,8 @@ class BoardWidget(Widget):
         return z == (GRID_SIZE - 1 if fz > 0 else 0)
 
     def _view_forward(self):
-        yaw = math.radians(self.yaw)
-        pitch = math.radians(self.pitch)
-        cos_yaw = math.cos(yaw)
-        sin_yaw = math.sin(yaw)
-        cos_pitch = math.cos(pitch)
-        sin_pitch = math.sin(pitch)
-        vx, vy, vz = 0.0, 0.0, -1.0
-        vy2 = vy * cos_pitch + vz * sin_pitch
-        vz2 = -vy * sin_pitch + vz * cos_pitch
-        vx3 = vx * cos_yaw + vz2 * sin_yaw
-        vz3 = -vx * sin_yaw + vz2 * cos_yaw
-        return (vx3, vy2, vz3)
+        fx, fy, fz = self.front_vec
+        return self._normalize_vec((fx, fy, fz))
 
     def _remove_ray(self, x, y, z, normal):
         dx, dy, dz = (-normal[0], -normal[1], -normal[2])
@@ -384,6 +391,7 @@ class GameRoot(FloatLayout):
         self.front_vec = (0, 0, 1)
         self.up_vec = (0, -1, 0)
         self.right_vec = (1, 0, 0)
+        self.pending_vectors = None
         self.face_from_vec = {
             (0, 0, 1): "Front",
             (0, 0, -1): "Back",
@@ -394,7 +402,11 @@ class GameRoot(FloatLayout):
         }
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.cube_model = self.cube
-        self.board.pitch = 20
+        self.board.base_pitch = 20
+        self.board.pitch = 0
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
         self.add_widget(self.board)
 
         self.status = Label(size_hint=(1, None), height=30, pos_hint={"center_x": 0.5, "top": 1})
@@ -433,22 +445,28 @@ class GameRoot(FloatLayout):
         if self.is_rotating:
             return
         self.is_rotating = True
-        target_yaw = self.board.yaw
-        target_pitch = self.board.pitch
-        if direction == "left":
-            target_yaw += 90
-        elif direction == "right":
-            target_yaw -= 90
-        elif direction == "up":
-            target_pitch += 90
-        elif direction == "down":
-            target_pitch -= 90
-        anim = Animation(yaw=target_yaw, pitch=target_pitch, duration=0.25, t="out_quad")
+        axis, angle = self._rotation_axis_angle(direction)
+        target_front = self._rotate_vec(self.front_vec, axis, angle)
+        target_up = self._rotate_vec(self.up_vec, axis, angle)
+        target_right = self._rotate_vec(self.right_vec, axis, angle)
+        self.pending_vectors = (target_front, target_up, target_right)
+        anim = Animation(
+            front_vec=list(target_front),
+            up_vec=list(target_up),
+            right_vec=list(target_right),
+            duration=0.25,
+            t="out_quad",
+        )
         anim.bind(on_complete=lambda *_: self._finish_rotation(direction))
         anim.start(self.board)
 
     def _finish_rotation(self, direction):
-        self._rotate_orientation(direction)
+        if self.pending_vectors:
+            self.front_vec, self.up_vec, self.right_vec = self.pending_vectors
+            self.pending_vectors = None
+        self.board.front_vec = list(self.front_vec)
+        self.board.up_vec = list(self.up_vec)
+        self.board.right_vec = list(self.right_vec)
         self.view_index = self.view_names.index(self.face_from_vec[self.front_vec])
         self.is_rotating = False
         self._refresh_status()
@@ -460,15 +478,19 @@ class GameRoot(FloatLayout):
         self.board.layer = self.z_layer
 
     def _rotate_orientation(self, direction):
+        axis, angle = self._rotation_axis_angle(direction)
+        self.front_vec = self._rotate_vec(self.front_vec, axis, angle)
+        self.up_vec = self._rotate_vec(self.up_vec, axis, angle)
+        self.right_vec = self._rotate_vec(self.right_vec, axis, angle)
+
+    def _rotation_axis_angle(self, direction):
         if direction in ("left", "right"):
             axis = self.up_vec
             angle = 90 if direction == "right" else -90
         else:
             axis = self.right_vec
             angle = 90 if direction == "up" else -90
-        self.front_vec = self._rotate_vec(self.front_vec, axis, angle)
-        self.up_vec = self._rotate_vec(self.up_vec, axis, angle)
-        self.right_vec = self._rotate_vec(self.right_vec, axis, angle)
+        return axis, angle
 
     def _rotate_vec(self, vec, axis, angle_deg):
         angle = math.radians(angle_deg)
@@ -484,6 +506,7 @@ class GameRoot(FloatLayout):
         ry = vy * cos_a + cross_y * sin_a + ay * dot * (1 - cos_a)
         rz = vz * cos_a + cross_z * sin_a + az * dot * (1 - cos_a)
         return (int(round(rx)), int(round(ry)), int(round(rz)))
+
 
     def _on_key_down(self, window, key, scancode, codepoint, modifiers):
         if key == 273:  # up
