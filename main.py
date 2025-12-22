@@ -208,12 +208,12 @@ class GameRoot(FloatLayout):
         self.is_rotating = False
         self.cube = CubeModel(GRID_SIZE)
         self.view_transitions = {
-            "Front": {"left": "Left", "right": "Right", "up": "Top", "down": "Bottom"},
-            "Back": {"left": "Right", "right": "Left", "up": "Top", "down": "Bottom"},
-            "Left": {"left": "Back", "right": "Front", "up": "Top", "down": "Bottom"},
-            "Right": {"left": "Front", "right": "Back", "up": "Top", "down": "Bottom"},
-            "Top": {"left": "Left", "right": "Right", "up": "Back", "down": "Front"},
-            "Bottom": {"left": "Left", "right": "Right", "up": "Front", "down": "Back"},
+            "Front": {"left": "Right", "right": "Left", "up": "Bottom", "down": "Top"},
+            "Back": {"left": "Left", "right": "Right", "up": "Bottom", "down": "Top"},
+            "Left": {"left": "Front", "right": "Back", "up": "Bottom", "down": "Top"},
+            "Right": {"left": "Back", "right": "Front", "up": "Bottom", "down": "Top"},
+            "Top": {"left": "Right", "right": "Left", "up": "Front", "down": "Back"},
+            "Bottom": {"left": "Right", "right": "Left", "up": "Back", "down": "Front"},
         }
         self.board = BoardWidget(size_hint=(0.8, 0.8), pos_hint={"center_x": 0.5, "center_y": 0.5})
         self.board.pitch = 20
@@ -258,9 +258,9 @@ class GameRoot(FloatLayout):
     def _rotate(self, direction):
         if self.is_rotating:
             return
+        self.is_rotating = True
         current = self.view_names[self.view_index]
         next_view = self.view_transitions[current][direction]
-        self.is_rotating = True
         target_yaw = self.board.yaw
         target_pitch = self.board.pitch
         if direction == "left":
