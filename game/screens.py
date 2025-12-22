@@ -10,15 +10,18 @@ from kivy.uix.label import Label
 class NewGameSettings(FloatLayout):
     visible = BooleanProperty(False)
     selected_size = NumericProperty(10)
+    selected_mode = NumericProperty(2)
 
-    def __init__(self, min_size, max_size, selected_size, on_start, on_cancel, **kwargs):
+    def __init__(self, min_size, max_size, selected_size, selected_mode, on_start, on_cancel, **kwargs):
         super().__init__(**kwargs)
         self.min_size = min_size
         self.max_size = max_size
         self.selected_size = selected_size
+        self.selected_mode = selected_mode
         self.on_start = on_start
         self.on_cancel = on_cancel
         self.size_buttons = {}
+        self.mode_buttons = {}
         self._panel_rect = None
         self._overlay_rect = None
 
@@ -99,6 +102,29 @@ class NewGameSettings(FloatLayout):
             self.size_buttons[size] = btn
             self.size_row.add_widget(btn)
 
+        self.mode_label = Label(
+            text="Mode",
+            font_size=30,
+            color=(0.85, 0.88, 0.95, 1),
+            size_hint=(1, None),
+            height=40,
+        )
+        self.content.add_widget(self.mode_label)
+
+        self.mode_row = BoxLayout(
+            orientation="horizontal",
+            spacing=16,
+            size_hint=(1, None),
+            height=80,
+        )
+        self.content.add_widget(self.mode_row)
+
+        for mode, label in [(1, "1 Player"), (2, "2 Player")]:
+            btn = Button(text=label, size_hint=(0.5, 1), font_size=26)
+            btn.bind(on_release=lambda _, m=mode: self._select_mode(m))
+            self.mode_buttons[mode] = btn
+            self.mode_row.add_widget(btn)
+
         self.action_row = BoxLayout(
             orientation="horizontal",
             spacing=16,
@@ -119,8 +145,9 @@ class NewGameSettings(FloatLayout):
         self._refresh_buttons()
         self.hide()
 
-    def show(self, current_size):
+    def show(self, current_size, current_mode):
         self.selected_size = current_size
+        self.selected_mode = current_mode
         self.visible = True
         self.opacity = 1.0
         self.disabled = False
@@ -135,6 +162,10 @@ class NewGameSettings(FloatLayout):
         self.selected_size = size
         self._refresh_buttons()
 
+    def _select_mode(self, mode):
+        self.selected_mode = mode
+        self._refresh_buttons()
+
     def _refresh_buttons(self):
         self.size_value.text = f"{self.selected_size} x {self.selected_size} x {self.selected_size}"
         button_count = len(self.size_buttons)
@@ -147,10 +178,15 @@ class NewGameSettings(FloatLayout):
                 btn.background_color = (0.2, 0.85, 0.8, 1)
             else:
                 btn.background_color = (0.2, 0.24, 0.35, 0.9)
+        for mode, btn in self.mode_buttons.items():
+            if mode == self.selected_mode:
+                btn.background_color = (0.2, 0.85, 0.8, 1)
+            else:
+                btn.background_color = (0.2, 0.24, 0.35, 0.9)
 
     def _start(self):
         if self.on_start:
-            self.on_start(self.selected_size)
+            self.on_start(self.selected_size, self.selected_mode)
 
     def _cancel(self):
         if self.on_cancel:

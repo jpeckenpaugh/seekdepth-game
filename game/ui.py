@@ -114,6 +114,8 @@ class GameRoot(FloatLayout):
         self.scores = [0, 0]
         self.z_layer = 0
         self.grid_size = grid_size
+        self.player_count = 2
+        self.ai_in_progress = False
         self.view_names = ["Front", "Right", "Back", "Left", "Top", "Bottom"]
         self.view_index = 0
         self.is_rotating = False
@@ -169,6 +171,7 @@ class GameRoot(FloatLayout):
             min_size=5,
             max_size=10,
             selected_size=self.grid_size,
+            selected_mode=self.player_count,
             on_start=self._start_new_game_with_size,
             on_cancel=self._close_settings,
             size_hint=(1, 1),
@@ -187,6 +190,8 @@ class GameRoot(FloatLayout):
         if self.settings.visible:
             if key == 27:  # escape
                 self._close_settings()
+            return True
+        if self.player_count == 1 and self.current_player == 1:
             return True
         if key == 273:  # up
             self._rotate("up")
@@ -240,6 +245,10 @@ class GameRoot(FloatLayout):
         self.p2_card.set_score(self.scores[1], 0)
         self.p1_card.set_active(self.current_player == 0)
         self.p2_card.set_active(self.current_player == 1)
+        if self._ai_enabled() and self.current_player == 1:
+            self.board.disabled = True
+        elif self.board.opacity > 0:
+            self.board.disabled = False
         if self.current_player == 0:
             self.board.select_color = (0.2, 0.85, 0.8)
             self.board.current_player_id = 0
@@ -287,6 +296,9 @@ class GameRoot(FloatLayout):
         self.board._redraw()
         self.board.clear_turn_ghosts()
         self._flash_active_player(0, flashes=1)
+        if self.current_player == 0:
+            self.ai_in_progress = False
+        self._maybe_start_ai_turn(0.6)
 
     def _on_power_trigger(self, cell_type):
         self.board.shake()
@@ -323,13 +335,14 @@ class GameRoot(FloatLayout):
         self._refresh_status()
         self._set_board_visible(False)
         self._set_cards_visible(False)
-        self.settings.show(self.grid_size)
+        self.settings.show(self.grid_size, self.player_count)
 
     def _close_settings(self):
         self.settings.hide()
 
-    def _start_new_game_with_size(self, size):
+    def _start_new_game_with_size(self, size, player_count):
         self.settings.hide()
+        self.player_count = player_count
         if size != self.grid_size:
             self.grid_size = size
             self.cube = CubeModel(size)
@@ -349,6 +362,80 @@ class GameRoot(FloatLayout):
         self.p2_card.opacity = alpha
         self.p1_card.disabled = not visible
         self.p2_card.disabled = not visible
+
+    def _ai_enabled(self):
+        return self.player_count == 1
+
+    def _maybe_start_ai_turn(self, delay):
+        if not self._ai_enabled():
+            return
+        if self.settings.visible or self.current_player != 1:
+            return
+        if self.ai_in_progress:
+            return
+        self.ai_in_progress = True
+        Clock.schedule_once(lambda *_: self._ai_rotate_sequence(random.randint(0, 3)), delay)
+
+    def _ai_rotate_sequence(self, remaining):
+        if not self._ai_enabled() or self.current_player != 1 or self.settings.visible:
+            self.ai_in_progress = False
+            return
+        if remaining <= 0:
+            Clock.schedule_once(lambda *_: self._ai_select_cube(), 0.6)
+            return
+        if self.is_rotating:
+            Clock.schedule_once(lambda *_: self._ai_rotate_sequence(remaining), 0.1)
+            return
+        direction = random.choice(["up", "down", "left", "right"])
+        self._rotate(direction)
+        delay = random.uniform(2.0, 3.0)
+        Clock.schedule_once(lambda *_: self._ai_rotate_sequence(remaining - 1), delay)
+
+    def _ai_select_cube(self):
+        if not self._ai_enabled() or self.current_player != 1 or self.settings.visible:
+            self.ai_in_progress = False
+            return
+        candidates = self._ai_selectable_cubes()
+        if not candidates:
+            self.ai_in_progress = False
+            return
+        cube = random.choice(candidates)
+        self.board.selected_cube = cube
+        self.board._redraw()
+        Clock.schedule_once(lambda *_: self._ai_confirm_cube(cube), 1.0)
+
+    def _ai_confirm_cube(self, cube):
+        if not self._ai_enabled() or self.current_player != 1 or self.settings.visible:
+            self.ai_in_progress = False
+            return
+        if self.board.selected_cube != cube:
+            self.board.selected_cube = cube
+        normal = self._ai_face_normal()
+        x, y, z = cube
+        self.board._remove_ray(x, y, z, normal)
+        self.board.selected_cube = None
+        self.board._redraw()
+
+    def _ai_selectable_cubes(self):
+        cubes = []
+        size = self.board.grid_size
+        for z in range(size):
+            for y in range(size):
+                for x in range(size):
+                    if not self.cube.alive[z][y][x]:
+                        continue
+                    if self.board._is_selectable_by_view((x, y, z)):
+                        cubes.append((x, y, z))
+        return cubes
+
+    def _ai_face_normal(self):
+        fx, fy, fz = self.front_vec
+        ax, ay, az = abs(fx), abs(fy), abs(fz)
+        if ax >= ay and ax >= az:
+            return (-int(round(fx)), 0, 0)
+        if ay >= ax and ay >= az:
+            return (0, -int(round(fy)), 0)
+        return (0, 0, -int(round(fz)))
 
     def _animate_new_game(self):
         size = self.cube.size
@@ -434,6 +521,7 @@ class GameRoot(FloatLayout):
         self.board.select_color = (0.2, 0.85, 0.8) if self.current_player == 0 else (0.75, 0.45, 0.9)
         self.board._redraw()
         self._flash_active_player(0, flashes=2)
+        self._maybe_start_ai_turn(1.0)
 
     def _animate_yaw(self, target):
         anim = Animation(base_yaw=target, duration=0.4, t="out_quad")
