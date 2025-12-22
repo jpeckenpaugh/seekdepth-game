@@ -2,10 +2,34 @@ from kivy.graphics import Color, Line, Rectangle
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.button import Button
 from kivy.uix.floatlayout import FloatLayout
-from kivy.uix.label import Label
 from kivy.uix.widget import Widget
+from kivymd.uix.button import MDRaisedButton
+from kivymd.uix.card import MDCard
+from kivymd.uix.label import MDLabel
+
+
+class LogoMark(Widget):
+    def __init__(self, text="SeekDepth", **kwargs):
+        super().__init__(**kwargs)
+        self.text = text
+        self.shadow = MDLabel(text=self.text, halign="center", valign="middle")
+        self.main = MDLabel(text=self.text, halign="center", valign="middle")
+        self.add_widget(self.shadow)
+        self.add_widget(self.main)
+        self.bind(pos=self._redraw, size=self._redraw)
+
+    def _redraw(self, *args):
+        for label in (self.shadow, self.main):
+            label.pos = self.pos
+            label.size = self.size
+            label.text_size = self.size
+        self.shadow.font_size = 86
+        self.shadow.color = (0.0, 0.0, 0.0, 0.25)
+        self.shadow.pos = (self.x, self.y - 4)
+        self.main.font_size = 86
+        self.main.color = (0.15, 0.45, 0.65, 1)
+        self.canvas.after.clear()
 
 
 class NewGameSettings(FloatLayout):
@@ -43,7 +67,12 @@ class NewGameSettings(FloatLayout):
         self._panel_rect = None
         self._overlay_rect = None
 
-        self.panel = FloatLayout(size_hint=(None, None))
+        self.panel = MDCard(
+            size_hint=(None, None),
+            elevation=8,
+            radius=[18, 18, 18, 18],
+            md_bg_color=(0.97, 0.97, 0.99, 1),
+        )
         self.add_widget(self.panel)
 
         self.content_anchor = AnchorLayout(
@@ -55,26 +84,18 @@ class NewGameSettings(FloatLayout):
 
         self.content = BoxLayout(
             orientation="vertical",
-            spacing=18,
-            padding=(36, 20, 36, 28),
+            spacing=14,
+            padding=(28, 18, 28, 24),
             size_hint=(1, None),
         )
         self.content.bind(minimum_height=self.content.setter("height"))
         self.content_anchor.add_widget(self.content)
 
-        self.title = Label(
-            text="SeekDepth",
-            font_size=84,
-            color=(1, 1, 1, 1),
-            size_hint=(1, None),
-            height=96,
-        )
+        self.title = LogoMark(size_hint=(1, None), height=120)
         self.content.add_widget(self.title)
 
-        self.subtitle = Label(
+        self.subtitle = MDLabel(
             text="A 3D cascade puzzler",
-            font_size=36,
-            color=(0.7, 0.78, 0.92, 1),
             size_hint=(1, None),
             height=48,
         )
@@ -83,10 +104,8 @@ class NewGameSettings(FloatLayout):
         self.subtitle_spacer = Widget(size_hint=(1, None), height=36)
         self.content.add_widget(self.subtitle_spacer)
 
-        self.size_label = Label(
+        self.size_label = MDLabel(
             text="Board Size",
-            font_size=36,
-            color=(0.85, 0.88, 0.95, 1),
             size_hint=(1, None),
             height=48,
         )
@@ -100,7 +119,7 @@ class NewGameSettings(FloatLayout):
         # Size row is appended after mode to match layout order.
 
         for size in range(self.min_size, self.max_size + 1):
-            btn = Button(text=f"{size} x {size} x {size}", size_hint=(1, 1), font_size=22)
+            btn = MDRaisedButton(text=f"{size} x {size} x {size}", size_hint=(1, 1), font_size=22)
             btn.bind(on_release=lambda _, s=size: self._select_size(s))
             self.size_buttons[size] = btn
             self.size_row.add_widget(btn)
@@ -114,7 +133,7 @@ class NewGameSettings(FloatLayout):
         self.content.add_widget(self.mode_row)
 
         for mode, label in [(1, "1 Player"), (2, "2 Player")]:
-            btn = Button(text=label, size_hint=(0.5, 1), font_size=26)
+            btn = MDRaisedButton(text=label, size_hint=(0.5, 1), font_size=26)
             btn.bind(on_release=lambda _, m=mode: self._select_mode(m))
             self.mode_buttons[mode] = btn
             self.mode_row.add_widget(btn)
@@ -122,12 +141,11 @@ class NewGameSettings(FloatLayout):
         self.content.add_widget(self.size_label)
         self.content.add_widget(self.size_row)
 
-        self.crumble_label = Label(
+        self.crumble_label = MDLabel(
             text="Crumble Rate",
-            font_size=36,
-            color=(0.85, 0.88, 0.95, 1),
             size_hint=(1, None),
             height=48,
+            halign="center",
         )
         self.content.add_widget(self.crumble_label)
 
@@ -141,17 +159,16 @@ class NewGameSettings(FloatLayout):
 
         self.crumble_buttons = {}
         for rate, label in [(1, "Every 1 Turn"), (2, "Every 2 Turns"), (3, "Every 3 Turns")]:
-            btn = Button(text=label, size_hint=(1, 1), font_size=24)
+            btn = MDRaisedButton(text=label, size_hint=(1, 1), font_size=24)
             btn.bind(on_release=lambda _, r=rate: self._select_crumble_rate(r))
             self.crumble_buttons[rate] = btn
             self.crumble_row.add_widget(btn)
 
-        self.multiplier_label = Label(
+        self.multiplier_label = MDLabel(
             text="Multiplier Cells",
-            font_size=36,
-            color=(0.85, 0.88, 0.95, 1),
             size_hint=(1, None),
             height=48,
+            halign="center",
         )
         self.content.add_widget(self.multiplier_label)
 
@@ -163,7 +180,7 @@ class NewGameSettings(FloatLayout):
         )
         self.content.add_widget(self.multiplier_row)
 
-        self.multiplier_toggle = Button(text="Enabled", size_hint=(0.45, 1), font_size=26)
+        self.multiplier_toggle = MDRaisedButton(text="Enabled", size_hint=(0.45, 1), font_size=26)
         self.multiplier_toggle.bind(on_release=lambda *_: self._toggle_multipliers())
         self.multiplier_row.add_widget(self.multiplier_toggle)
 
@@ -176,14 +193,14 @@ class NewGameSettings(FloatLayout):
 
         self.density_buttons = {}
         for density, label in [("few", "Few"), ("normal", "Normal"), ("lots", "Lots")]:
-            btn = Button(text=label, size_hint=(1, 1), font_size=24)
+            btn = MDRaisedButton(text=label, size_hint=(1, 1), font_size=24)
             btn.bind(on_release=lambda _, d=density: self._select_density(d))
             self.density_buttons[density] = btn
             self.multiplier_density_row.add_widget(btn)
 
         self.action_row = BoxLayout(
             orientation="horizontal",
-            spacing=16,
+            spacing=24,
             size_hint=(1, None),
             height=90,
         )
@@ -191,11 +208,11 @@ class NewGameSettings(FloatLayout):
         self.content.add_widget(self.action_spacer)
         self.content.add_widget(self.action_row)
 
-        self.start_button = Button(text="Start Game", size_hint=(0.6, 1), font_size=26)
+        self.start_button = MDRaisedButton(text="Start Game", size_hint=(0.6, 1))
         self.start_button.bind(on_release=lambda *_: self._start())
         self.action_row.add_widget(self.start_button)
 
-        self.demo_button = Button(text="Demo Game", size_hint=(0.4, 1), font_size=24)
+        self.demo_button = MDRaisedButton(text="Demo Game", size_hint=(0.4, 1))
         self.demo_button.bind(on_release=lambda *_: self._demo())
         self.action_row.add_widget(self.demo_button)
 
@@ -240,30 +257,22 @@ class NewGameSettings(FloatLayout):
         self._refresh_buttons()
 
     def _refresh_buttons(self):
-        for size, btn in self.size_buttons.items():
-            if size == self.selected_size:
-                btn.background_color = (0.2, 0.85, 0.8, 1)
-            else:
-                btn.background_color = (0.2, 0.24, 0.35, 0.9)
-        for mode, btn in self.mode_buttons.items():
-            if mode == self.selected_mode:
-                btn.background_color = (0.2, 0.85, 0.8, 1)
-            else:
-                btn.background_color = (0.2, 0.24, 0.35, 0.9)
-        for rate, btn in self.crumble_buttons.items():
-            if rate == self.crumble_rate:
-                btn.background_color = (0.2, 0.85, 0.8, 1)
-            else:
-                btn.background_color = (0.2, 0.24, 0.35, 0.9)
+        self.start_button.md_bg_color = (0.85, 0.86, 0.9, 1)
+        self.start_button.text_color = (0.1, 0.1, 0.15, 1)
+        self.demo_button.md_bg_color = (0.85, 0.86, 0.9, 1)
+        self.demo_button.text_color = (0.1, 0.1, 0.15, 1)
+        for _, btn in self.size_buttons.items():
+            btn.md_bg_color = None
+        for _, btn in self.mode_buttons.items():
+            btn.md_bg_color = None
+        for _, btn in self.crumble_buttons.items():
+            btn.md_bg_color = None
         self.multiplier_toggle.text = "Enabled" if self.multipliers_enabled else "Disabled"
-        self.multiplier_toggle.background_color = (0.2, 0.85, 0.8, 1) if self.multipliers_enabled else (0.4, 0.2, 0.2, 1)
+        self.multiplier_toggle.md_bg_color = None
         density_enabled = self.multipliers_enabled
         for density, btn in self.density_buttons.items():
             btn.disabled = not density_enabled
-            if density == self.multiplier_density and density_enabled:
-                btn.background_color = (0.2, 0.85, 0.8, 1)
-            else:
-                btn.background_color = (0.2, 0.24, 0.35, 0.9)
+            btn.md_bg_color = None
 
     def _start(self):
         if self.on_start:
@@ -286,34 +295,18 @@ class NewGameSettings(FloatLayout):
 
     def _redraw(self, *args):
         self.canvas.before.clear()
-        if not self._overlay_rect:
-            self._overlay_rect = Rectangle()
-        if not self._panel_rect:
-            self._panel_rect = Rectangle()
-        panel_w = self.width * 0.6
-        panel_h = self.height * 0.65
+        self.content.do_layout()
+        content_h = self.content.height
+        panel_w = min(self.width * 0.9, 980)
+        panel_h = min(self.height * 0.9, content_h + 40)
         panel_x = self.center_x - panel_w / 2
         panel_y = self.center_y - panel_h / 2
         self.panel.pos = (panel_x, panel_y)
         self.panel.size = (panel_w, panel_h)
         self.content_anchor.pos = self.panel.pos
         self.content_anchor.size = self.panel.size
-        self.content.do_layout()
-        with self.canvas.before:
-            overlay_alpha = 0.8 if self.visible else 0.0
-            Color(0.02, 0.03, 0.06, overlay_alpha)
-            self._overlay_rect.pos = self.pos
-            self._overlay_rect.size = self.size
-            panel_alpha = 0.97 if self.visible else 0.0
-            Color(0.06, 0.08, 0.14, panel_alpha)
-            self._panel_rect.pos = (panel_x, panel_y)
-            self._panel_rect.size = (panel_w, panel_h)
-            Color(0.18, 0.22, 0.3, panel_alpha)
-            Rectangle(pos=(panel_x + 6, panel_y + 6), size=(panel_w - 12, panel_h - 12))
-            Color(0.3, 0.4, 0.55, panel_alpha)
-            Line(rectangle=(panel_x, panel_y, panel_w, panel_h), width=2)
 
-        for label in (self.title, self.subtitle, self.size_label):
+        for label in (self.subtitle, self.size_label, self.crumble_label, self.multiplier_label):
             label.text_size = label.size
             label.halign = "center"
             label.valign = "middle"

@@ -1,4 +1,4 @@
-from kivy.app import App
+from kivymd.app import MDApp
 from kivy.clock import Clock
 from kivy.core.window import Window
 
@@ -8,8 +8,11 @@ from game.ui import GameRoot
 GRID_SIZE = 10
 
 
-class SeekDepth(App):
+class SeekDepth(MDApp):
     def build(self):
+#        self.theme_cls.primary_palette = "Teal"
+#        self.theme_cls.accent_palette = "BlueGray"
+#        self.theme_cls.theme_style = "Dark"
         self.cube = CubeModel(GRID_SIZE)
         return GameRoot(self.cube, GRID_SIZE)
 

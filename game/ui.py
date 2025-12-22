@@ -26,9 +26,9 @@ class BackgroundWidget(Widget):
             height = max(1, int(self.height))
             for i in range(steps):
                 t = i / (steps - 1)
-                r = 0.05 + 0.12 * t
-                g = 0.06 + 0.02 * t
-                b = 0.18 + 0.22 * t
+                r = 0.86 - 0.16 * t
+                g = 0.88 - 0.18 * t
+                b = 0.90 - 0.20 * t
                 Color(r, g, b)
                 x = self.x + width * t
                 y = self.y
@@ -197,6 +197,7 @@ class GameRoot(FloatLayout):
         self.board.on_remove_one = self._on_cube_removed
         self.board.on_remove_done = self._advance_turn
         self.board.on_power_trigger = self._on_power_trigger
+        self.board.debug_hits = False
         self.add_widget(self.board)
 
         self.hint_label = Label(
@@ -308,6 +309,9 @@ class GameRoot(FloatLayout):
             self._rotate("left")
         elif key == 275:  # right
             self._rotate("right")
+        elif codepoint and codepoint.lower() == "h":
+            self.board.debug_hits = not self.board.debug_hits
+            self.board._redraw()
         elif codepoint and codepoint.lower() == "d":
             self.board.show_removed_borders = not self.board.show_removed_borders
             self.board._redraw()
