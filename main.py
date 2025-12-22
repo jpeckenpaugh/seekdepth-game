@@ -92,10 +92,10 @@ class BoardWidget(Widget):
                             quad, depth = self._cube_face_quad((x, y, z), face)
                             base = self.cube_model.colors[z][y][x]
                             color = self._apply_light(base, brightness)
-                            draw_faces.append((depth, color, quad, (x, y, z)))
+                            draw_faces.append((depth, color, quad, (x, y, z), face["normal"]))
 
             draw_faces.sort(key=lambda item: item[0], reverse=True)
-            for _, color, quad, _ in draw_faces:
+            for _, color, quad, _, _ in draw_faces:
                 Color(*color)
                 self._draw_quad(quad)
                 Color(0.0, 0.0, 0.0)
@@ -265,17 +265,17 @@ class BoardWidget(Widget):
             return super().on_touch_down(touch)
         hit = self._hit_test(touch.pos)
         if hit:
-            x, y, z = hit
-            self.cube_model.remove(x, y, z)
+            x, y, z, normal = hit
+            self._remove_ray(x, y, z, normal)
             self._redraw()
             return True
         return super().on_touch_down(touch)
 
     def _hit_test(self, pos):
         px, py = pos
-        for _, _, quad, cube in reversed(self.hit_quads):
+        for _, _, quad, cube, normal in reversed(self.hit_quads):
             if self._point_in_quad(px, py, quad):
-                return cube
+                return (cube[0], cube[1], cube[2], normal)
         return None
 
     def _point_in_quad(self, px, py, quad):
@@ -306,6 +306,18 @@ class BoardWidget(Widget):
         u = (dot11 * dot02 - dot01 * dot12) * inv
         v = (dot00 * dot12 - dot01 * dot02) * inv
         return u >= 0 and v >= 0 and (u + v) <= 1
+
+    def _remove_ray(self, x, y, z, normal):
+        dx, dy, dz = (-normal[0], -normal[1], -normal[2])
+        step = 0
+        while True:
+            cx = x + dx * step
+            cy = y + dy * step
+            cz = z + dz * step
+            if cx < 0 or cx >= GRID_SIZE or cy < 0 or cy >= GRID_SIZE or cz < 0 or cz >= GRID_SIZE:
+                break
+            self.cube_model.remove(cx, cy, cz)
+            step += 1
 
     def _apply_light(self, base, brightness):
         yellow = (1.0, 0.9, 0.4)
