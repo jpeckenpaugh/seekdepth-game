@@ -34,7 +34,9 @@ try {
   });
 
   await page.goto(URL, { waitUntil: "networkidle" });
-  await page.waitForSelector("#splash.done");
+  await page.waitForSelector("#splash.done", { state: "attached" });
+  await page.click("#play-btn");
+  await sleep(400);
   await page.click("#mode-row button:nth-child(2)");
   await page.click("#size-row button:nth-child(1)");
   await page.click("#start-btn");
@@ -80,10 +82,71 @@ try {
   console.log("replay:", JSON.stringify(replay));
   if (replay.phase !== "playing" || replay.scores[0] !== 0) problems.push("Play Again did not restart");
 
+  // ---- tutorial + coach
+  const tutPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  tutPage.on("pageerror", (e) => problems.push(`tutorial pageerror: ${e.message}`));
+  await tutPage.goto(URL, { waitUntil: "networkidle" });
+  await tutPage.waitForSelector("#splash.done", { state: "attached" });
+  await tutPage.click("#tutorial-btn");
+  await sleep(1600);
+  const tutStart = await tutPage.evaluate(() => {
+    const s = window.__seekdepth.session();
+    return {
+      screen: window.__seekdepth.screen(),
+      tutorial: s.tutorialMode,
+      size: s.gridSize,
+      player: s.currentPlayer,
+      coach: !document.querySelector("#coach").classList.contains("hidden"),
+    };
+  });
+  console.log("tutorial start:", JSON.stringify(tutStart));
+  if (!tutStart.tutorial || tutStart.size !== 3) problems.push("tutorial did not start on a 3-cube");
+  if (tutStart.screen !== "tutorial" || !tutStart.coach) problems.push("tutorial coach did not appear");
+  await tutPage.screenshot({ path: `${OUT}/web-tutorial.png` });
+
+  await tutPage.click("#coach-next");
+  await sleep(250);
+  await tutPage.keyboard.press("ArrowRight");
+  await sleep(800);
+  await tutPage.evaluate(() => {
+    const s = window.__seekdepth.session();
+    const normal = [-s.front[0], -s.front[1], -s.front[2]];
+    const cells = window.__seekdepth.selectableCells();
+    if (cells.length) {
+      s.handleBoardClick(cells[0], normal);
+      s.handleBoardClick(cells[0], normal);
+    }
+  });
+  await sleep(2400);
+  const tutAfter = await tutPage.evaluate(() => {
+    const s = window.__seekdepth.session();
+    return {
+      step: document.querySelector("#coach-step")?.textContent,
+      turns: s.stats.turns,
+      removals: s.stats.removals,
+      coach: !document.querySelector("#coach").classList.contains("hidden"),
+    };
+  });
+  console.log("tutorial after move:", JSON.stringify(tutAfter));
+  await tutPage.screenshot({ path: `${OUT}/web-tutorial-step.png` });
+  if (tutAfter.removals === 0) problems.push("tutorial move cleared nothing");
+  if (!tutAfter.coach) problems.push("coach disappeared mid-tutorial");
+
+  await tutPage.click("#coach-skip");
+  await sleep(600);
+  const tutExit = await tutPage.evaluate(() => ({
+    screen: window.__seekdepth.screen(),
+    tutorial: window.__seekdepth.session().tutorialMode,
+  }));
+  console.log("tutorial exit:", JSON.stringify(tutExit));
+  if (tutExit.screen !== "setup") problems.push("exiting the tutorial did not land on setup");
+
   // ---- one-player AI turn
   const aiPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   await aiPage.goto(URL, { waitUntil: "networkidle" });
-  await aiPage.waitForSelector("#splash.done");
+  await aiPage.waitForSelector("#splash.done", { state: "attached" });
+  await aiPage.click("#play-btn");
+  await sleep(300);
   await aiPage.click("#size-row button:nth-child(1)");
   await aiPage.click("#start-btn");
   await sleep(3000);
@@ -125,8 +188,11 @@ try {
     hasTouch: true,
   });
   await mobile.goto(URL, { waitUntil: "networkidle" });
-  await mobile.waitForSelector("#splash.done");
+  await mobile.waitForSelector("#splash.done", { state: "attached" });
   await sleep(800);
+  await mobile.screenshot({ path: `${OUT}/web-mobile-title.png` });
+  await mobile.tap("#play-btn");
+  await sleep(500);
   await mobile.screenshot({ path: `${OUT}/web-mobile-menu.png` });
   await mobile.tap("#start-btn");
   await sleep(3200);

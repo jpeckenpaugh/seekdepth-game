@@ -7,12 +7,15 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
     <meta name="theme-color" content="#2fbfc8" />
+    <meta
+      name="description"
+      content="SeekDepth is a 3D cascade puzzler: rotate a cube, clear runs of blocks, and out-score your rival before the crumble eats the board."
+    />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2326b399'/%3E%3Cpath d='M16 5l9 5.2v10.4L16 26l-9-5.4V10.2z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M7 10.2l9 5.3 9-5.3M16 15.5V26' stroke='%23fff' stroke-width='2.2' fill='none'/%3E%3C/svg%3E"
     />
-    <meta name="description" content="SeekDepth is a 3D cascade puzzler inspired by Minesweeper." />
-    <title>SeekDepth</title>
+    <title>SeekDepth — a 3D cascade puzzler</title>
   </head>
   <body>
     <div id="app">
@@ -56,15 +59,21 @@
 
         <div id="banner" class="banner" aria-live="polite"></div>
 
-        <div class="hint" id="hint">
-          Click a block to select &middot; click again to clear the run
-        </div>
+        <button type="button" class="help-btn" id="help-btn" aria-label="How to play">?</button>
+        <div class="preview-tip hidden" id="preview-tip" aria-hidden="true"></div>
 
-        <div class="rotate-controls" id="rotate-controls" aria-label="Rotate the cube">
-          <button type="button" data-dir="left" aria-label="Rotate left">&#9664;</button>
-          <button type="button" data-dir="up" aria-label="Rotate up">&#9650;</button>
-          <button type="button" data-dir="down" aria-label="Rotate down">&#9660;</button>
-          <button type="button" data-dir="right" aria-label="Rotate right">&#9654;</button>
+        <div class="bottom">
+          <div class="chips">
+            <span class="chip" id="view-chip">Front view</span>
+            <span class="chip" id="crumb-chip">Crumble in 2</span>
+          </div>
+          <div class="hint" id="hint">Click a block to select · click again to clear the run</div>
+          <div class="rotate-controls" id="rotate-controls" aria-label="Rotate the cube">
+            <button type="button" data-dir="left" aria-label="Rotate left">&#9664;</button>
+            <button type="button" data-dir="up" aria-label="Rotate up">&#9650;</button>
+            <button type="button" data-dir="down" aria-label="Rotate down">&#9660;</button>
+            <button type="button" data-dir="right" aria-label="Rotate right">&#9654;</button>
+          </div>
         </div>
 
         <div id="endgame" class="endgame hidden">
@@ -76,10 +85,29 @@
         </div>
       </div>
 
-      <section id="menu" class="screen">
-        <div class="panel" role="dialog" aria-label="New game settings">
-          <h1 class="logo">SeekDepth</h1>
+      <!-- Title screen -->
+      <section id="title" class="screen title-screen">
+        <div class="title-wrap">
+          <h1 class="logo logo-xl">SeekDepth</h1>
           <p class="tagline">A 3D cascade puzzler</p>
+          <div class="title-actions">
+            <button type="button" class="btn primary big" id="play-btn">Play</button>
+            <div class="title-row">
+              <button type="button" class="btn big" id="howto-btn">How to Play</button>
+              <button type="button" class="btn ghost big" id="tutorial-btn">Tutorial</button>
+            </div>
+          </div>
+          <p class="title-foot">Rotate the cube. Clear runs. Out-score your rival before it crumbles.</p>
+          <p class="title-meta">Local 2-player hotseat &middot; 1-player vs AI &middot; no install</p>
+        </div>
+      </section>
+
+      <!-- New game setup -->
+      <section id="menu" class="screen hidden">
+        <div class="panel" role="dialog" aria-label="New game settings">
+          <button type="button" class="panel-back" id="setup-back" aria-label="Back to title">&#8592;</button>
+          <h1 class="logo">SeekDepth</h1>
+          <p class="tagline">New game</p>
 
           <div class="row modes" id="mode-row"></div>
 
@@ -112,6 +140,82 @@
           </p>
         </div>
       </section>
+
+      <!-- Rules -->
+      <div id="rules" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+        <div class="modal-card">
+          <button type="button" class="modal-close" id="rules-close" aria-label="Close">&#215;</button>
+          <h2 id="rules-title">How to Play</h2>
+          <p class="modal-lede">
+            Two players share one cube. Each block you clear scores a point &mdash; the highest score when the cube
+            is gone wins.
+          </p>
+
+          <ol class="rules-list">
+            <li>
+              <b>Select</b>
+              <span>Click any block on the face you are looking at. It lights up in your colour.</span>
+            </li>
+            <li>
+              <b>Clear</b>
+              <span
+                >Click it again to clear it and every block directly behind it in one run. The preview outlines
+                how deep that run goes.</span
+              >
+            </li>
+            <li>
+              <b>Rotate</b>
+              <span
+                >Use the arrow keys or the pad to turn the cube. Each face exposes a new set of runs, so rotation
+                is how you reach blocks nobody else can.</span
+              >
+            </li>
+            <li>
+              <b>Multipliers</b>
+              <span
+                >Some blocks are special. Clearing one flashes your card and clears a cross-shaped extra run
+                through the cube. They look identical until they fire &mdash; a 2x is worth the gamble, a 4x is
+                better.</span
+              >
+            </li>
+            <li>
+              <b>Crumble</b>
+              <span
+                >Every few turns the outer corners of the cube crumble away. Those blocks score for nobody, so the
+                board is a clock: keep clearing while there is still cube left.</span
+              >
+            </li>
+            <li>
+              <b>Win</b>
+              <span>The round ends when the cube is empty. Most points wins; turns alternate no matter what.</span>
+            </li>
+          </ol>
+
+          <div class="rules-legend">
+            <span class="legend-chip"><i data-kind="2"></i>2x &mdash; cross clear</span>
+            <span class="legend-chip"><i data-kind="4"></i>4x &mdash; cross + column</span>
+            <span class="legend-chip"><i data-kind="power"></i>Power &mdash; ignores gaps</span>
+          </div>
+
+          <div class="modal-actions">
+            <button type="button" class="btn primary" id="rules-tutorial">Try the tutorial</button>
+            <button type="button" class="btn" id="rules-done">Got it</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Tutorial coach -->
+      <div id="coach" class="coach hidden" role="status">
+        <div class="coach-head">
+          <span class="coach-step" id="coach-step">1 / 6</span>
+          <button type="button" class="coach-skip" id="coach-skip">Exit tutorial</button>
+        </div>
+        <h3 id="coach-title">Welcome</h3>
+        <p id="coach-body"></p>
+        <div class="coach-actions">
+          <button type="button" class="btn small primary" id="coach-next">Next</button>
+        </div>
+      </div>
 
       <div id="splash">
         <div class="splash-logo">SeekDepth</div>

@@ -44,4 +44,6 @@ full parity including the AI and demo mode). See `web/README.md`:
     cd web && npm run build   # static bundle in web/dist
 
 Pushing to `main` builds and publishes it to https://sd.livive.net/ via
-`.github/workflows/deploy-pages.yml`.
+`.github/workflows/deploy-pages.yml`. The browser build opens on a title screen with a
+How to Play panel and a guided tutorial; see `web/docs/game-design.md` for the rules
+review.

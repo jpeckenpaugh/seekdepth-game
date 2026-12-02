@@ -120,6 +120,8 @@ export class BoardRenderer {
   private ghosts: THREE.LineSegments | null = null;
   private ghostFills: THREE.Mesh | null = null;
   private frame: THREE.LineSegments | null = null;
+  private preview: THREE.LineSegments | null = null;
+  private previewCells: Cell[] = [];
   private selectionGroup = new THREE.Group();
   private hoverGroup = new THREE.Group();
 
@@ -155,6 +157,8 @@ export class BoardRenderer {
   private frameHandle = 0;
   private height = 1;
   private verticalOffset = 0;
+  private frameScale = 1;
+  private frameBias = 0.03;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -202,15 +206,22 @@ export class BoardRenderer {
     const focal = height / (2 * Math.tan((this.camera.fov * Math.PI) / 360));
     const distanceForWidth = (1.2 * size * focal) / (0.9 * Math.max(1, width));
     const distanceForHeight = (1.32 * size * focal) / (0.7 * Math.max(1, height));
-    const distance = Math.max(distanceForWidth, distanceForHeight);
+    const distance = Math.max(distanceForWidth, distanceForHeight) * this.frameScale;
 
     this.camera.position.set(0, 0, distance);
-    this.verticalOffset = -0.03 * 2 * distance * Math.tan((this.camera.fov * Math.PI) / 360);
+    this.verticalOffset = -this.frameBias * 2 * distance * Math.tan((this.camera.fov * Math.PI) / 360);
     this.camera.position.y = this.verticalOffset;
     this.camera.near = Math.max(0.5, distance * 0.05);
     this.camera.far = distance * 6 + size * 6;
     this.camera.updateProjectionMatrix();
   };
+
+  /** Camera distance multiplier + vertical bias, used to reframe the board. */
+  setFrame(distanceScale: number, bias: number): void {
+    this.frameScale = distanceScale;
+    this.frameBias = bias;
+    this.resize();
+  }
 
   get distance(): number {
     return this.camera.position.z;
@@ -232,8 +243,48 @@ export class BoardRenderer {
     this.buildSolid();
     this.buildGhosts();
     this.buildFrame();
+    this.buildPreview();
     this.selectionGroup.visible = this.selectionGroup.children.length > 0 && this.hasSelection;
     this.updateSelectionTransform();
+  }
+
+  /** Outlines the cells a click would clear, so the run length is visible. */
+  setPreview(cells: Cell[] | null): void {
+    this.previewCells = cells ?? [];
+    this.buildPreview();
+  }
+
+  private buildPreview(): void {
+    this.disposeMesh(this.preview);
+    this.preview = null;
+    const model = this.model;
+    if (!model || this.data.xray || this.previewCells.length === 0) return;
+
+    const half = model.size / 2;
+    const positions: number[] = [];
+    for (const cell of this.previewCells) {
+      const corners = boxCorners(cell, 0.08);
+      for (const [a, b] of BOX_EDGES) {
+        const p = corners[a];
+        const q = corners[b];
+        positions.push(p[0] - half, p[1] - half, p[2] - half, q[0] - half, q[1] - half, q[2] - half);
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    const material = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.5,
+      depthWrite: false,
+      depthTest: false,
+    });
+    const lines = new THREE.LineSegments(geometry, material);
+    lines.frustumCulled = false;
+    lines.renderOrder = 4;
+    this.cubeGroup.add(lines);
+    this.preview = lines;
   }
 
   // ------------------------------------------------------------------ geometry

@@ -33,6 +33,8 @@ export class Hud {
   private bannerEl: HTMLElement;
   private endgameEl: HTMLElement;
   private endgameTitle: HTMLElement;
+  private viewChip: HTMLElement;
+  private crumbChip: HTMLElement;
   private fields = new Map<ElementKey, HTMLElement>();
 
   constructor(root: HTMLElement, callbacks: { onAgain: () => void; onMenu: () => void }) {
@@ -46,6 +48,8 @@ export class Hud {
     this.bannerEl = root.querySelector("#banner")!;
     this.endgameEl = root.querySelector("#endgame")!;
     this.endgameTitle = root.querySelector("#endgame-title")!;
+    this.viewChip = root.querySelector("#view-chip")!;
+    this.crumbChip = root.querySelector("#crumb-chip")!;
 
     for (const key of [
       "p1-score",
@@ -105,6 +109,17 @@ export class Hud {
     this.p2Multi.classList.toggle("hidden", !showMultipliers);
 
     document.body.classList.toggle("demo", session.demoMode);
+
+    this.viewChip.textContent = `${session.viewName} view`;
+    if (session.crumbleRate > 0) {
+      const turns = session.crumbleIn;
+      this.crumbChip.textContent =
+        turns <= 1 ? "Crumble next turn" : `Crumble in ${turns} turns`;
+      this.crumbChip.classList.toggle("warn", turns <= 1);
+    } else {
+      this.crumbChip.textContent = "Crumble off";
+      this.crumbChip.classList.remove("warn");
+    }
   }
 
   banner(player: number): void {

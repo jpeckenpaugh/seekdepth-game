@@ -37,18 +37,30 @@ repository root through Jekyll and the workflow's deploy job has nowhere to publ
 
 | Input | Action |
 | --- | --- |
-| Click a block | Select it (highlighted in the current player's colour) |
+| Click a block | Select it (highlighted in the current player's colour, with the run outlined) |
 | Click it again | Clear it and every contiguous block behind it |
 | Arrow keys / on-screen pad | Rotate the cube |
 | Hold `Shift` | X-ray view of everything cleared so far |
 | `D` | Toggle the full removed-cell history |
+| `?` / `H` | How to Play |
 | `N` / `Esc` | Back to the menu |
-| `1` / `2` | Menu: 1-player (vs AI) or 2-player |
-| `5`–`0` | Menu: board size 5–10 |
-| `S` / `Enter` | Menu: start |
-| `D` | Menu: start demo mode |
+| `1` / `2` | Setup: 1-player (vs AI) or 2-player |
+| `5`–`0` | Setup: board size 5–10 |
+| `S` / `Enter` | Start (title or setup) |
+| `D` | Setup: start demo mode |
+| `T` | Title: run the tutorial |
 
 Touch works the same way: tap to select, tap again to clear, use the on-screen arrows.
+
+The game opens on a title screen; **How to Play** explains the rules and **Tutorial** runs
+a guided eight-step round on a 3×3 cube (rotate → select → clear → multipliers → crumble).
+Aim previews and the crumble counter are always on screen during a match.
+
+## Design notes
+
+`docs/game-design.md` is a rules review: what the current mechanics reward, the measured
+problem (a round throws away ~40% of the cube unscored), and a staged proposal
+(visible multipliers that multiply points, depth scoring, fracture blocks, a move budget).
 
 ## What is (and isn't) different from the Kivy build
 
@@ -74,11 +86,12 @@ Deliberately different:
 
 ```
 src/game/       model.ts (cube data), geometry.ts (faces, rays, view rules),
-                session.ts (turns, scoring, crumble, AI — no DOM, no Three.js)
-src/render/     renderer.ts (scene, geometry building, picking, animation)
-src/ui/         menu.ts, hud.ts
+                session.ts (turns, scoring, crumble, AI, tutorial mode — no DOM, no Three.js)
+src/render/     renderer.ts (scene, geometry building, picking, preview, animation)
+src/ui/         title/setup screens, menu.ts, hud.ts, rules modal, tutorial coach
 src/main.ts     wiring: session <-> renderer <-> UI, input, screen transitions
-tests/          vitest coverage of the rule port
+docs/           game-design.md (rules review and proposal)
+tests/          vitest coverage of the rule port and the tutorial setup
 scripts/        Playwright smoke + play-through checks
 ```
 

@@ -1,27 +1,30 @@
 import "./styles.css";
-import { BoardRenderer } from "./render/renderer";
+import { BoardRenderer, type PickResult } from "./render/renderer";
 import { GameSession, type SessionView } from "./game/session";
 import { CellType, type Vec3 } from "./game/types";
+import { Coach } from "./ui/coach";
 import { Hud } from "./ui/hud";
 import { Menu, type MenuState } from "./ui/menu";
+import { Rules } from "./ui/rules";
+import { Tutorial } from "./ui/tutorial";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
+const titleEl = document.querySelector<HTMLElement>("#title")!;
 const menuEl = document.querySelector<HTMLElement>("#menu")!;
 const hudEl = document.querySelector<HTMLElement>("#hud")!;
+const rulesEl = document.querySelector<HTMLElement>("#rules")!;
+const coachEl = document.querySelector<HTMLElement>("#coach")!;
 const splashEl = document.querySelector<HTMLElement>("#splash")!;
+const previewTip = document.querySelector<HTMLElement>("#preview-tip")!;
 
 const renderer = new BoardRenderer(canvas);
 
-let session: GameSession;
+let session!: GameSession;
 let lastState: MenuState | null = null;
+let screen: "title" | "setup" | "game" | "tutorial" = "title";
+let hover: PickResult | null = null;
 
-const hud = new Hud(hudEl, {
-  onAgain: () => {
-    if (lastState) startRound(lastState, session.demoMode);
-    else openMenu();
-  },
-  onMenu: () => openMenu(),
-});
+// ------------------------------------------------------------------ session view
 
 const view: SessionView = {
   boardChanged() {
@@ -35,6 +38,7 @@ const view: SessionView = {
       xray: session.showClearedOnly,
     });
     renderer.setSelection(session.selected);
+    syncPreview();
   },
   statusChanged() {
     if (!session) return;
@@ -44,6 +48,7 @@ const view: SessionView = {
   selectionChanged() {
     if (!session) return;
     renderer.setSelection(session.selected);
+    syncPreview();
   },
   animateRotation(axis: Vec3, angle: number, seconds: number, done: () => void) {
     renderer.animateRotation(axis, angle, seconds, done);
@@ -73,73 +78,206 @@ const view: SessionView = {
 
 session = new GameSession(view, 10);
 
+// ------------------------------------------------------------------ ui
+
+const hud = new Hud(hudEl, {
+  onAgain: () => {
+    if (lastState) startRound(lastState, session.demoMode);
+    else showSetup();
+  },
+  onMenu: () => showSetup(),
+});
+
 const menu = new Menu(menuEl, {
   onStart: (state) => startRound(state, false),
   onDemo: (state) => startRound(state, true),
 });
 
+let tutorial!: Tutorial;
+const rules = new Rules(rulesEl, { onTutorial: () => startTutorial() });
+const coach = new Coach(coachEl, {
+  onNext: () => tutorial.next(),
+  onSkip: () => tutorial.exit(),
+});
+
+tutorial = new Tutorial({
+  session: () => session,
+  coach,
+  onFinish: () => showSetup(),
+  onExit: () => showSetup(),
+});
+
+// ------------------------------------------------------------------ screens
+
+function showTitle(): void {
+  tutorial.stop();
+  rules.close();
+  session.openMenu();
+  hud.hide();
+  hud.hideEndgame();
+  hover = null;
+  renderer.setHover(null);
+  renderer.setPreview(null);
+  previewTip.classList.add("hidden");
+  document.body.classList.remove("playing", "tutorial", "gameover", "demo");
+  titleEl.classList.remove("hidden");
+  menuEl.classList.add("hidden");
+  screen = "title";
+}
+
+function showSetup(): void {
+  tutorial.stop();
+  rules.close();
+  session.openMenu();
+  hud.hide();
+  hud.hideEndgame();
+  hover = null;
+  renderer.setHover(null);
+  renderer.setPreview(null);
+  previewTip.classList.add("hidden");
+  document.body.classList.remove("playing", "tutorial", "gameover", "demo");
+  titleEl.classList.add("hidden");
+  menuEl.classList.remove("hidden");
+  menu.show(lastState ?? undefined);
+  screen = "setup";
+}
+
 function startRound(state: MenuState, demo: boolean): void {
   lastState = state;
-  menu.hide();
+  tutorial.stop();
+  rules.close();
+  titleEl.classList.add("hidden");
+  menuEl.classList.add("hidden");
   hud.hideEndgame();
   hud.show();
+  renderer.setFrame(1, 0.03);
   document.body.classList.add("playing");
+  document.body.classList.remove("tutorial", "gameover");
+  screen = "game";
   if (demo) session.startDemo(state.size, state.multipliers, state.density, state.crumble);
   else session.startGame(state.size, state.mode, state.multipliers, state.density, state.crumble);
   renderer.pulse();
 }
 
-function openMenu(): void {
-  session.openMenu();
-  renderer.setHover(null);
-  hud.hide();
+function startTutorial(): void {
+  rules.close();
+  titleEl.classList.add("hidden");
+  menuEl.classList.add("hidden");
   hud.hideEndgame();
-  document.body.classList.remove("playing", "gameover", "demo");
-  menu.show(lastState ?? undefined);
+  hud.show();
+  renderer.setFrame(1.35, 0.1);
+  document.body.classList.add("playing", "tutorial");
+  document.body.classList.remove("gameover");
+  screen = "tutorial";
+  tutorial.start();
 }
 
-// -------------------------------------------------------------------- pointer
+// ------------------------------------------------------------------ aim preview
+
+function syncPreview(): void {
+  if (!session || (screen !== "game" && screen !== "tutorial")) {
+    renderer.setPreview(null);
+    return;
+  }
+  if (session.selected) {
+    renderer.setPreview(session.pendingClearCells);
+    previewTip.classList.add("hidden");
+    return;
+  }
+  if (hover) renderer.setPreview(session.previewCells(hover.cell, hover.normal));
+  else renderer.setPreview(null);
+}
+
+function showHoverTip(event: PointerEvent): void {
+  if (!hover || session.selected) {
+    previewTip.classList.add("hidden");
+    return;
+  }
+  const cells = session.previewCells(hover.cell, hover.normal);
+  if (cells.length === 0) {
+    previewTip.classList.add("hidden");
+    return;
+  }
+  previewTip.textContent = `Clears ${cells.length} block${cells.length === 1 ? "" : "s"}`;
+  previewTip.style.left = `${event.clientX}px`;
+  previewTip.style.top = `${event.clientY}px`;
+  previewTip.classList.remove("hidden");
+}
+
+function isPlaying(): boolean {
+  return screen === "game" || screen === "tutorial";
+}
+
+// ------------------------------------------------------------------ pointer
 
 let hoverFrame = 0;
 
 canvas.addEventListener("pointermove", (event) => {
+  if (screen === "title" || screen === "setup" || rules.isOpen()) return;
   if (event.pointerType !== "mouse" || hoverFrame) return;
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
     if (!session.canInteract() || session.showClearedOnly) {
+      hover = null;
       renderer.setHover(null);
+      renderer.setPreview(null);
+      previewTip.classList.add("hidden");
       canvas.style.cursor = "default";
       return;
     }
-    const hit = renderer.pick(event.clientX, event.clientY);
-    renderer.setHover(hit?.cell ?? null);
-    canvas.style.cursor = hit ? "pointer" : "default";
+    hover = renderer.pick(event.clientX, event.clientY);
+    renderer.setHover(hover?.cell ?? null);
+    canvas.style.cursor = hover ? "pointer" : "default";
+    syncPreview();
+    showHoverTip(event);
   });
 });
 
 canvas.addEventListener("pointerleave", () => {
+  hover = null;
   renderer.setHover(null);
+  renderer.setPreview(null);
+  previewTip.classList.add("hidden");
   canvas.style.cursor = "default";
 });
 
 canvas.addEventListener("pointerdown", (event) => {
+  if (!isPlaying() || rules.isOpen()) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
   if (!session.canInteract() || session.showClearedOnly) return;
   const hit = renderer.pick(event.clientX, event.clientY);
   if (!hit) return;
+  hover = hit;
   renderer.setHover(null);
+  previewTip.classList.add("hidden");
   session.handleBoardClick(hit.cell, hit.normal);
 });
 
 canvas.addEventListener("contextmenu", (event) => event.preventDefault());
 
-// -------------------------------------------------------------------- keyboard
+// ------------------------------------------------------------------ keyboard
 
 window.addEventListener("keydown", (event) => {
   const key = event.key.toLowerCase();
-  const inMenu = session.phase === "menu";
 
-  if (inMenu) {
+  if (rules.isOpen()) {
+    if (key === "escape") rules.close();
+    return;
+  }
+
+  if (screen === "title") {
+    if (key === "enter" || key === " " || key === "s" || key === "p") {
+      showSetup();
+      event.preventDefault();
+    } else if (key === "h" || key === "?") {
+      rules.open();
+    } else if (key === "t") {
+      startTutorial();
+    }
+    return;
+  }
+
+  if (screen === "setup") {
     if (key === "1" || key === "2") {
       menu.setMode(Number(key));
       event.preventDefault();
@@ -155,6 +293,9 @@ window.addEventListener("keydown", (event) => {
     } else if (key === "d") {
       menu.demo();
       event.preventDefault();
+    } else if (key === "escape" || key === "backspace") {
+      showTitle();
+      event.preventDefault();
     }
     return;
   }
@@ -162,6 +303,7 @@ window.addEventListener("keydown", (event) => {
   if (event.key === "Shift") {
     if (!session.gameOver && !session.showClearedOnly) {
       session.showClearedOnly = true;
+      hover = null;
       renderer.setHover(null);
       view.boardChanged();
     }
@@ -169,10 +311,12 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (key === "n" || key === "escape") {
-    openMenu();
+    if (screen === "tutorial") tutorial.exit();
+    else showSetup();
     event.preventDefault();
     return;
   }
+
   if (key === "d") {
     if (!session.gameOver) {
       session.showRemovedBorders = !session.showRemovedBorders;
@@ -209,7 +353,13 @@ window.addEventListener("blur", () => {
   }
 });
 
-// -------------------------------------------------------------------- controls
+// ------------------------------------------------------------------ buttons
+
+document.querySelector("#play-btn")?.addEventListener("click", () => showSetup());
+document.querySelector("#howto-btn")?.addEventListener("click", () => rules.open());
+document.querySelector("#tutorial-btn")?.addEventListener("click", () => startTutorial());
+document.querySelector("#setup-back")?.addEventListener("click", () => showTitle());
+document.querySelector("#help-btn")?.addEventListener("click", () => rules.open());
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("#rotate-controls button")) {
   button.addEventListener("click", () => {
@@ -218,11 +368,10 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("#rotate-contr
   });
 }
 
-// -------------------------------------------------------------------- boot
+// ------------------------------------------------------------------ boot
 
 renderer.start();
-session.openMenu();
-menu.show();
+showTitle();
 
 requestAnimationFrame(() => {
   window.setTimeout(() => splashEl.classList.add("done"), 420);
@@ -235,6 +384,9 @@ declare global {
       session: () => GameSession;
       renderer: BoardRenderer;
       menu: Menu;
+      rules: Rules;
+      tutorial: Tutorial;
+      screen: () => string;
       selectableCells: () => ReturnType<GameSession["selectableCells"]>;
     };
   }
@@ -244,5 +396,8 @@ window.__seekdepth = {
   session: () => session,
   renderer,
   menu,
+  rules,
+  tutorial,
+  screen: () => screen,
   selectableCells: () => session.selectableCells(),
 };

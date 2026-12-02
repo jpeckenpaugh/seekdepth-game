@@ -34,8 +34,20 @@ try {
   });
 
   await page.goto(URL, { waitUntil: "networkidle" });
-  await page.waitForSelector("#splash.done", { timeout: 15000 });
+  await page.waitForSelector("#splash.done", { state: "attached", timeout: 15000 });
   await sleep(900);
+  await page.screenshot({ path: `${OUT}/web-title.png` });
+
+  await page.click("#howto-btn");
+  await sleep(350);
+  await page.screenshot({ path: `${OUT}/web-rules.png` });
+  const rulesOpen = await page.isVisible("#rules .modal-card");
+  if (!rulesOpen) problems.push("rules modal did not open");
+  await page.click("#rules-done");
+  await sleep(300);
+
+  await page.click("#play-btn");
+  await sleep(500);
   await page.screenshot({ path: `${OUT}/web-menu.png` });
 
   await page.click("#mode-row button:nth-child(2)");

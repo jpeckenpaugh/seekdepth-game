@@ -29,6 +29,14 @@ export interface RemovedCell {
   player: number;
 }
 
+export interface SessionStats {
+  removals: number;
+  multipliers: number;
+  crumbles: number;
+  rotations: number;
+  turns: number;
+}
+
 const VIEW_NAMES = ["Front", "Right", "Back", "Left", "Top", "Bottom"] as const;
 
 const FACE_FROM_VEC: Record<string, string> = {
@@ -77,6 +85,7 @@ export class GameSession {
   gridSize: number;
   playerCount = 1;
   demoMode = false;
+  tutorialMode = false;
   multipliersEnabled = true;
   multiplierDensity: Density = "normal";
   crumbleRate = 2;
@@ -108,6 +117,8 @@ export class GameSession {
   showClearedOnly = false;
   inputEnabled = true;
 
+  stats: SessionStats = { removals: 0, multipliers: 0, crumbles: 0, rotations: 0, turns: 0 };
+
   private pendingRemovals = 0;
   private sequenceActive = false;
   private removalPauseSteps = 0;
@@ -127,6 +138,7 @@ export class GameSession {
 
   openMenu(): void {
     this.phase = "menu";
+    this.tutorialMode = false;
     this.clearTimers();
     this.currentPlayer = -1;
     this.aiInProgress = false;
@@ -143,6 +155,7 @@ export class GameSession {
   ): void {
     this.playerCount = playerCount;
     this.demoMode = false;
+    this.tutorialMode = false;
     this.configure(size, multipliersEnabled, multiplierDensity, crumbleRate);
     this.beginRound();
   }
@@ -150,8 +163,32 @@ export class GameSession {
   startDemo(size: number, multipliersEnabled: boolean, multiplierDensity: Density, crumbleRate: number): void {
     this.playerCount = 2;
     this.demoMode = true;
+    this.tutorialMode = false;
     this.configure(size, multipliersEnabled, multiplierDensity, crumbleRate);
     this.beginRound();
+  }
+
+  /**
+   * A short guided round on a 3-cube: no shell animation, one hand-placed
+   * multiplier behind the centre block, human starts, crumble after two turns.
+   */
+  startTutorial(): void {
+    this.tutorialMode = true;
+    this.playerCount = 2;
+    this.demoMode = false;
+    this.configure(3, true, "few", 2);
+    this.beginRound();
+
+    for (const plane of this.cube.cellTypes) {
+      for (const row of plane) row.fill(CellType.Normal);
+    }
+    this.cube.cellTypes[1][1][1] = CellType.Multi2x;
+
+    this.currentPlayer = 0;
+    this.aiInProgress = false;
+    this.clearSelection();
+    this.view.boardChanged();
+    this.refreshStatus();
   }
 
   private configure(size: number, multipliersEnabled: boolean, density: Density, crumbleRate: number): void {
@@ -177,6 +214,7 @@ export class GameSession {
     this.cube.reset();
     this.scores = [0, 0];
     this.currentPlayer = -1;
+    this.stats = { removals: 0, multipliers: 0, crumbles: 0, rotations: 0, turns: 0 };
     this.turnsSinceShrink = 0;
     this.shrinkFrontier = this.initialShrinkFrontier();
     this.shrinkRemoved = new Set();
@@ -199,7 +237,8 @@ export class GameSession {
     this.resetOrientation();
     this.view.boardChanged();
     this.refreshStatus();
-    this.animateNewGame();
+    if (this.tutorialMode) this.pickStartingPlayer();
+    else this.animateNewGame();
   }
 
   // ---------------------------------------------------------------- geometry
@@ -221,7 +260,19 @@ export class GameSession {
   }
 
   aiEnabled(): boolean {
-    return this.playerCount === 1 || this.demoMode;
+    return !this.tutorialMode && (this.playerCount === 1 || this.demoMode);
+  }
+
+  /** Turns left before the next crumble, or Infinity when crumble is off. */
+  get crumbleIn(): number {
+    if (this.crumbleRate <= 0) return Number.POSITIVE_INFINITY;
+    return Math.max(0, this.crumbleRate - this.turnsSinceShrink);
+  }
+
+  /** Cells a click on `cell` would clear, used for the aim preview. */
+  previewCells(cell: Cell, normal: Vec3): Cell[] {
+    const dir: Vec3 = [-normal[0], -normal[1], -normal[2]];
+    return collectRay(this.cube.alive, this.gridSize, cell, dir);
   }
 
   // ---------------------------------------------------------------- input
@@ -264,6 +315,7 @@ export class GameSession {
     };
 
     this.isRotating = true;
+    this.stats.rotations += 1;
     this.view.animateRotation(axis, angle, 0.25, () => {
       this.front = target.front;
       this.up = target.up;
@@ -308,6 +360,7 @@ export class GameSession {
       this.removedCells.push(record);
       if (cellType !== CellType.Normal) this.triggeredMultipliers.add(cellKey(cell));
       this.scores[this.currentPlayer] += 1;
+      this.stats.removals += 1;
     }
 
     if (cellType === CellType.Normal && this.hasAdjacentSpecial(cell)) this.view.rumble();
@@ -346,6 +399,7 @@ export class GameSession {
     if (cellType === CellType.Normal) return;
 
     if (this.currentPlayer >= 0) this.multiplierCounts[this.currentPlayer][cellType] += 1;
+    this.stats.multipliers += 1;
     this.view.onPower(cellType, this.currentPlayer);
 
     this.removalPauseSteps = Math.max(this.removalPauseSteps, 4);
@@ -370,6 +424,7 @@ export class GameSession {
 
   private advanceTurn(): void {
     this.currentPlayer = 1 - this.currentPlayer;
+    this.stats.turns += 1;
     this.clearSelection();
     this.removedLastTurn = this.removedThisTurn;
     this.removedThisTurn = [];
@@ -459,6 +514,7 @@ export class GameSession {
       }
     }
     this.shrinkFrontier = next;
+    this.stats.crumbles += 1;
     this.view.shake();
     this.view.boardChanged();
   }
@@ -561,7 +617,7 @@ export class GameSession {
   }
 
   private pickStartingPlayer(): void {
-    this.currentPlayer = Math.random() < 0.5 ? 0 : 1;
+    this.currentPlayer = this.tutorialMode ? 0 : Math.random() < 0.5 ? 0 : 1;
     this.view.onBanner(this.currentPlayer);
     this.refreshStatus();
     this.maybeStartAiTurn(this.demoMode ? 1.4 : 1.0);
