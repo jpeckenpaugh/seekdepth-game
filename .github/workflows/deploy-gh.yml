@@ -6,7 +6,7 @@ on:
     paths:
       - "web/**"
       - "CNAME"
-      - ".github/workflows/deploy-pages.yml"
+      - ".github/workflows/deploy-gh.yml"
   workflow_dispatch:
 
 permissions:
