@@ -42,3 +42,6 @@ full parity including the AI and demo mode). See `web/README.md`:
 
     cd web && npm install && npm run dev
     cd web && npm run build   # static bundle in web/dist
+
+Pushing to `main` builds and publishes it to https://sd.livive.net/ via
+`.github/workflows/deploy-pages.yml`.

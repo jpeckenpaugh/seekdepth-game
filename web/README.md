@@ -24,6 +24,15 @@ npm run preview    # serve the production build locally
 static host (Netlify, Cloudflare Pages, GitHub Pages, S3). No server code, no WASM, no
 special headers. Only two files matter: `index.html` and `assets/*`.
 
+Pushing to `main` deploys the game to **https://sd.livive.net/** through
+`.github/workflows/deploy-pages.yml` (build → `actions/upload-pages-artifact` →
+`actions/deploy-pages`). The custom domain travels with the artifact via
+`web/public/CNAME`, which Vite copies into `dist/`.
+
+For that to work, the repository must have **Settings → Pages → Build and deployment →
+Source: GitHub Actions**. While it is set to "Deploy from a branch", GitHub serves the
+repository root through Jekyll and the workflow's deploy job has nowhere to publish.
+
 ## Controls
 
 | Input | Action |
