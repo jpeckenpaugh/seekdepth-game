@@ -1,18 +1,14 @@
 from kivy.properties import BooleanProperty, NumericProperty
 from kivy.uix.anchorlayout import AnchorLayout
 from kivy.uix.boxlayout import BoxLayout
-from kivy.uix.floatlayout import FloatLayout
-from kivymd.uix.screen import MDScreen
+from kivy.uix.screenmanager import Screen
 from kivy.uix.widget import Widget
-from kivymd.uix.button import MDRaisedButton
-from kivymd.uix.card import MDCard
-from kivymd.uix.label import MDLabel
 
 from .background import SettingsBackgroundWidget
-from .widgets import LogoMark
+from .widgets import CardPanel, LogoMark, MenuButton, MenuLabel
 
 
-class NewGameSettings(MDScreen):
+class NewGameSettings(Screen):
     visible = BooleanProperty(False)
     selected_size = NumericProperty(10)
     selected_mode = NumericProperty(1)
@@ -50,11 +46,10 @@ class NewGameSettings(MDScreen):
         self.bg_widget = SettingsBackgroundWidget(size_hint=(1, 1))
         self.add_widget(self.bg_widget)
 
-        self.panel = MDCard(
+        self.panel = CardPanel(
             size_hint=(None, None),
-            elevation=8,
-            radius=[18, 18, 18, 18],
-            md_bg_color=(0.97, 0.97, 0.99, 1),
+            radius=18,
+            bg_color=(0.97, 0.97, 0.99, 1),
         )
         self.add_widget(self.panel)
 
@@ -77,7 +72,7 @@ class NewGameSettings(MDScreen):
         self.title = LogoMark(size_hint=(1, None), height=120)
         self.content.add_widget(self.title)
 
-        self.subtitle = MDLabel(
+        self.subtitle = MenuLabel(
             text="A 3D cascade puzzler",
             size_hint=(1, None),
             height=48,
@@ -87,7 +82,7 @@ class NewGameSettings(MDScreen):
         self.subtitle_spacer = Widget(size_hint=(1, None), height=36)
         self.content.add_widget(self.subtitle_spacer)
 
-        self.size_label = MDLabel(
+        self.size_label = MenuLabel(
             text="Board Size",
             size_hint=(1, None),
             height=48,
@@ -102,7 +97,7 @@ class NewGameSettings(MDScreen):
         # Size row is appended after mode to match layout order.
 
         for size in range(self.min_size, self.max_size + 1):
-            btn = MDRaisedButton(text=f"{size} x {size} x {size}", size_hint=(1, 1), font_size=22)
+            btn = MenuButton(text=f"{size} x {size} x {size}", size_hint=(1, 1), font_size=22)
             btn.bind(on_release=lambda _, s=size: self._select_size(s))
             self.size_buttons[size] = btn
             self.size_row.add_widget(btn)
@@ -116,7 +111,7 @@ class NewGameSettings(MDScreen):
         self.content.add_widget(self.mode_row)
 
         for mode, label in [(1, "1 Player"), (2, "2 Player")]:
-            btn = MDRaisedButton(text=label, size_hint=(0.5, 1), font_size=26)
+            btn = MenuButton(text=label, size_hint=(0.5, 1), font_size=26)
             btn.bind(on_release=lambda _, m=mode: self._select_mode(m))
             self.mode_buttons[mode] = btn
             self.mode_row.add_widget(btn)
@@ -124,7 +119,7 @@ class NewGameSettings(MDScreen):
         self.content.add_widget(self.size_label)
         self.content.add_widget(self.size_row)
 
-        self.crumble_label = MDLabel(
+        self.crumble_label = MenuLabel(
             text="Crumble Rate",
             size_hint=(1, None),
             height=48,
@@ -142,12 +137,12 @@ class NewGameSettings(MDScreen):
 
         self.crumble_buttons = {}
         for rate, label in [(1, "Every 1 Turn"), (2, "Every 2 Turns"), (3, "Every 3 Turns")]:
-            btn = MDRaisedButton(text=label, size_hint=(1, 1), font_size=24)
+            btn = MenuButton(text=label, size_hint=(1, 1), font_size=24)
             btn.bind(on_release=lambda _, r=rate: self._select_crumble_rate(r))
             self.crumble_buttons[rate] = btn
             self.crumble_row.add_widget(btn)
 
-        self.multiplier_label = MDLabel(
+        self.multiplier_label = MenuLabel(
             text="Multiplier Cells",
             size_hint=(1, None),
             height=48,
@@ -163,7 +158,7 @@ class NewGameSettings(MDScreen):
         )
         self.content.add_widget(self.multiplier_row)
 
-        self.multiplier_toggle = MDRaisedButton(text="Enabled", size_hint=(0.45, 1), font_size=26)
+        self.multiplier_toggle = MenuButton(text="Enabled", size_hint=(0.45, 1), font_size=26)
         self.multiplier_toggle.bind(on_release=lambda *_: self._toggle_multipliers())
         self.multiplier_row.add_widget(self.multiplier_toggle)
 
@@ -176,7 +171,7 @@ class NewGameSettings(MDScreen):
 
         self.density_buttons = {}
         for density, label in [("few", "Few"), ("normal", "Normal"), ("lots", "Lots")]:
-            btn = MDRaisedButton(text=label, size_hint=(1, 1), font_size=24)
+            btn = MenuButton(text=label, size_hint=(1, 1), font_size=24)
             btn.bind(on_release=lambda _, d=density: self._select_density(d))
             self.density_buttons[density] = btn
             self.multiplier_density_row.add_widget(btn)
@@ -191,11 +186,11 @@ class NewGameSettings(MDScreen):
         self.content.add_widget(self.action_spacer)
         self.content.add_widget(self.action_row)
 
-        self.start_button = MDRaisedButton(text="Start Game", size_hint=(0.6, 1))
+        self.start_button = MenuButton(text="Start Game", size_hint=(0.6, 1), font_size=26)
         self.start_button.bind(on_release=lambda *_: self._start())
         self.action_row.add_widget(self.start_button)
 
-        self.demo_button = MDRaisedButton(text="Demo Game", size_hint=(0.4, 1))
+        self.demo_button = MenuButton(text="Demo Game", size_hint=(0.4, 1), font_size=26)
         self.demo_button.bind(on_release=lambda *_: self._demo())
         self.action_row.add_widget(self.demo_button)
 
@@ -240,46 +235,46 @@ class NewGameSettings(MDScreen):
         self._refresh_buttons()
 
     def _refresh_buttons(self):
-        self.start_button.md_bg_color = (0.85, 0.86, 0.9, 1)
-        self.start_button.text_color = (0.1, 0.1, 0.15, 1)
-        self.demo_button.md_bg_color = (0.85, 0.86, 0.9, 1)
-        self.demo_button.text_color = (0.1, 0.1, 0.15, 1)
+        self.start_button.bg_color = (0.85, 0.86, 0.9, 1)
+        self.start_button.color = (0.1, 0.1, 0.15, 1)
+        self.demo_button.bg_color = (0.85, 0.86, 0.9, 1)
+        self.demo_button.color = (0.1, 0.1, 0.15, 1)
         neutral_bg = (0.93, 0.93, 0.95, 1)
         active_bg = (0.15, 0.7, 0.6, 1)
         disabled_bg = (0.86, 0.86, 0.9, 1)
         for size, btn in self.size_buttons.items():
             if size == self.selected_size:
-                btn.md_bg_color = active_bg
-                btn.text_color = (1, 1, 1, 1)
+                btn.bg_color = active_bg
+                btn.color = (1, 1, 1, 1)
             else:
-                btn.md_bg_color = neutral_bg
-                btn.text_color = (0.1, 0.1, 0.15, 1)
+                btn.bg_color = neutral_bg
+                btn.color = (0.1, 0.1, 0.15, 1)
         for mode, btn in self.mode_buttons.items():
             if mode == self.selected_mode:
-                btn.md_bg_color = active_bg
-                btn.text_color = (1, 1, 1, 1)
+                btn.bg_color = active_bg
+                btn.color = (1, 1, 1, 1)
             else:
-                btn.md_bg_color = neutral_bg
-                btn.text_color = (0.1, 0.1, 0.15, 1)
+                btn.bg_color = neutral_bg
+                btn.color = (0.1, 0.1, 0.15, 1)
         for rate, btn in self.crumble_buttons.items():
             if rate == self.crumble_rate:
-                btn.md_bg_color = active_bg
-                btn.text_color = (1, 1, 1, 1)
+                btn.bg_color = active_bg
+                btn.color = (1, 1, 1, 1)
             else:
-                btn.md_bg_color = neutral_bg
-                btn.text_color = (0.1, 0.1, 0.15, 1)
+                btn.bg_color = neutral_bg
+                btn.color = (0.1, 0.1, 0.15, 1)
         self.multiplier_toggle.text = "Enabled" if self.multipliers_enabled else "Disabled"
-        self.multiplier_toggle.md_bg_color = active_bg if self.multipliers_enabled else disabled_bg
-        self.multiplier_toggle.text_color = (1, 1, 1, 1) if self.multipliers_enabled else (0.2, 0.2, 0.25, 1)
+        self.multiplier_toggle.bg_color = active_bg if self.multipliers_enabled else disabled_bg
+        self.multiplier_toggle.color = (1, 1, 1, 1) if self.multipliers_enabled else (0.2, 0.2, 0.25, 1)
         density_enabled = self.multipliers_enabled
         for density, btn in self.density_buttons.items():
             btn.disabled = not density_enabled
             if density == self.multiplier_density and density_enabled:
-                btn.md_bg_color = active_bg
-                btn.text_color = (1, 1, 1, 1)
+                btn.bg_color = active_bg
+                btn.color = (1, 1, 1, 1)
             else:
-                btn.md_bg_color = neutral_bg if density_enabled else disabled_bg
-                btn.text_color = (0.1, 0.1, 0.15, 1)
+                btn.bg_color = neutral_bg if density_enabled else disabled_bg
+                btn.color = (0.1, 0.1, 0.15, 1)
 
     def _start(self):
         if self.on_start:

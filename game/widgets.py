@@ -1,7 +1,77 @@
-from kivy.graphics import Color, Line, Rectangle
+from kivy.graphics import Color, Line, Rectangle, RoundedRectangle
+from kivy.properties import BooleanProperty, ListProperty, NumericProperty
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
 from kivy.uix.label import Label
 from kivy.uix.widget import Widget
-from kivymd.uix.label import MDLabel
+
+
+class MenuLabel(Label):
+    """Plain label with the dark-on-light styling used by the menus."""
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("color", (0.1, 0.1, 0.15, 1))
+        kwargs.setdefault("halign", "center")
+        kwargs.setdefault("valign", "middle")
+        kwargs.setdefault("font_size", 18)
+        super().__init__(**kwargs)
+        self.bind(size=self._sync_text_size)
+
+    def _sync_text_size(self, *args):
+        self.text_size = (self.width, self.height)
+
+
+class MenuButton(Button):
+    """Rounded, flat-coloured button replacing KivyMD's raised button."""
+
+    bg_color = ListProperty([0.93, 0.93, 0.95, 1])
+    radius = NumericProperty(6)
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("background_normal", "")
+        kwargs.setdefault("background_down", "")
+        kwargs.setdefault("background_color", (0, 0, 0, 0))
+        kwargs.setdefault("color", (0.1, 0.1, 0.15, 1))
+        kwargs.setdefault("halign", "center")
+        kwargs.setdefault("valign", "middle")
+        super().__init__(**kwargs)
+        self.bind(pos=self._redraw, size=self._redraw, bg_color=self._redraw, disabled=self._redraw)
+
+    def _redraw(self, *args):
+        self.text_size = (self.width - 12, self.height - 8)
+        self.canvas.before.clear()
+        with self.canvas.before:
+            r, g, b, a = self.bg_color
+            Color(0, 0, 0, 0.12)
+            RoundedRectangle(pos=(self.x, self.y - 2), size=self.size, radius=[self.radius])
+            Color(r, g, b, a * 0.55 if self.disabled else a)
+            RoundedRectangle(pos=self.pos, size=self.size, radius=[self.radius])
+
+
+class CardPanel(BoxLayout):
+    """Rounded card with a soft drop shadow (replaces KivyMD's MDCard)."""
+
+    bg_color = ListProperty([0.97, 0.97, 0.99, 1])
+    radius = NumericProperty(18)
+
+    def __init__(self, **kwargs):
+        kwargs.setdefault("orientation", "vertical")
+        super().__init__(**kwargs)
+        self.bind(pos=self._redraw, size=self._redraw, bg_color=self._redraw)
+        self._redraw()
+
+    def _redraw(self, *args):
+        self.canvas.before.clear()
+        with self.canvas.before:
+            for step, alpha in ((6, 0.05), (3, 0.08), (1, 0.10)):
+                Color(0, 0, 0, alpha)
+                RoundedRectangle(
+                    pos=(self.x - step * 0.5, self.y - step),
+                    size=(self.width + step, self.height + step),
+                    radius=[self.radius + step],
+                )
+            Color(*self.bg_color)
+            RoundedRectangle(pos=self.pos, size=self.size, radius=[self.radius])
 
 
 class ScoreCard(Widget):
@@ -108,8 +178,8 @@ class LogoMark(Widget):
     def __init__(self, text="SeekDepth", **kwargs):
         super().__init__(**kwargs)
         self.text = text
-        self.shadow = MDLabel(text=self.text, halign="center", valign="middle")
-        self.main = MDLabel(text=self.text, halign="center", valign="middle")
+        self.shadow = MenuLabel(text=self.text, halign="center", valign="middle")
+        self.main = MenuLabel(text=self.text, halign="center", valign="middle")
         self.add_widget(self.shadow)
         self.add_widget(self.main)
         self.bind(pos=self._redraw, size=self._redraw)

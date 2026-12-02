@@ -4,8 +4,7 @@ from kivy.animation import Animation
 from kivy.clock import Clock
 from kivy.core.window import Window
 from kivy.uix.floatlayout import FloatLayout
-from kivymd.uix.screen import MDScreen
-from kivy.uix.screenmanager import FadeTransition, ScreenManager
+from kivy.uix.screenmanager import FadeTransition, Screen, ScreenManager
 from kivy.uix.label import Label
 
 from .background import BackgroundWidget
@@ -15,7 +14,7 @@ from .screens import NewGameSettings
 from .widgets import ScoreCard, MultipliersCard
 
 
-class GameRoot(MDScreen):
+class GameRoot(Screen):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
