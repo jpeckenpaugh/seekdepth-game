@@ -15,6 +15,7 @@ pip-wheel-metadata/
 
 # Virtual environments
 venv/
+.venv/
 .env/
 .envrc/
 
@@ -63,4 +64,11 @@ htmlcov/
 # Misc
 # =========================
 *.zip
+
+# =========================
+# Web build (web/)
+# =========================
+node_modules/
+web/dist/
+web/.vite/
 

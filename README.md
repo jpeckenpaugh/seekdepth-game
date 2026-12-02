@@ -34,3 +34,11 @@ Project Layout
 - `game/widgets.py`: Score cards, multiplier cards, logo mark.
 - `game/background.py`: Gradient background renderer.
 - `assets/`: Reserved for images/sounds (currently empty).
+
+Browser Build
+-------------
+`web/` contains a single-page Three.js build of the same game (keyboard/mouse/touch,
+full parity including the AI and demo mode). See `web/README.md`:
+
+    cd web && npm install && npm run dev
+    cd web && npm run build   # static bundle in web/dist

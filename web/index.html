@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
+    />
+    <meta name="theme-color" content="#2fbfc8" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2326b399'/%3E%3Cpath d='M16 5l9 5.2v10.4L16 26l-9-5.4V10.2z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M7 10.2l9 5.3 9-5.3M16 15.5V26' stroke='%23fff' stroke-width='2.2' fill='none'/%3E%3C/svg%3E"
+    />
+    <meta name="description" content="SeekDepth is a 3D cascade puzzler inspired by Minesweeper." />
+    <title>SeekDepth</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="board" aria-label="SeekDepth 3D board"></canvas>
+      <div id="vignette" aria-hidden="true"></div>
+
+      <div id="hud" class="hidden">
+        <div class="corner left">
+          <div class="score-card p1" id="p1-card">
+            <div class="score-title" id="p1-name">Player 1</div>
+            <div class="score-row"><span>Score</span><b id="p1-score">0</b></div>
+            <div class="score-row"><span>Wins</span><b id="p1-wins">0</b></div>
+          </div>
+          <div class="multi-card p1" id="p1-multi">
+            <div class="multi-title">Multipliers</div>
+            <div class="multi-grid">
+              <span>2x</span><b id="p1-m2">0</b>
+              <span>4x</span><b id="p1-m4">0</b>
+              <span>2xP</span><b id="p1-m2p">0</b>
+              <span>4xP</span><b id="p1-m4p">0</b>
+            </div>
+          </div>
+        </div>
+
+        <div class="corner right">
+          <div class="score-card p2" id="p2-card">
+            <div class="score-title" id="p2-name">Player 2</div>
+            <div class="score-row"><span>Score</span><b id="p2-score">0</b></div>
+            <div class="score-row"><span>Wins</span><b id="p2-wins">0</b></div>
+          </div>
+          <div class="multi-card p2" id="p2-multi">
+            <div class="multi-title">Multipliers</div>
+            <div class="multi-grid">
+              <span>2x</span><b id="p2-m2">0</b>
+              <span>4x</span><b id="p2-m4">0</b>
+              <span>2xP</span><b id="p2-m2p">0</b>
+              <span>4xP</span><b id="p2-m4p">0</b>
+            </div>
+          </div>
+        </div>
+
+        <div id="banner" class="banner" aria-live="polite"></div>
+
+        <div class="hint" id="hint">
+          Click a block to select &middot; click again to clear the run
+        </div>
+
+        <div class="rotate-controls" id="rotate-controls" aria-label="Rotate the cube">
+          <button type="button" data-dir="left" aria-label="Rotate left">&#9664;</button>
+          <button type="button" data-dir="up" aria-label="Rotate up">&#9650;</button>
+          <button type="button" data-dir="down" aria-label="Rotate down">&#9660;</button>
+          <button type="button" data-dir="right" aria-label="Rotate right">&#9654;</button>
+        </div>
+
+        <div id="endgame" class="endgame hidden">
+          <div class="endgame-title" id="endgame-title">Player 1 Wins</div>
+          <div class="endgame-actions">
+            <button type="button" class="btn primary" id="again-btn">Play Again</button>
+            <button type="button" class="btn" id="menu-btn">Menu</button>
+          </div>
+        </div>
+      </div>
+
+      <section id="menu" class="screen">
+        <div class="panel" role="dialog" aria-label="New game settings">
+          <h1 class="logo">SeekDepth</h1>
+          <p class="tagline">A 3D cascade puzzler</p>
+
+          <div class="row modes" id="mode-row"></div>
+
+          <div class="field">
+            <h2 class="label">Board Size</h2>
+            <div class="row sizes" id="size-row"></div>
+          </div>
+
+          <div class="field">
+            <h2 class="label">Crumble Rate</h2>
+            <div class="row crumble" id="crumble-row"></div>
+          </div>
+
+          <div class="field">
+            <h2 class="label">Multiplier Cells</h2>
+            <div class="row multiplier">
+              <button type="button" class="btn toggle" id="multiplier-toggle">Enabled</button>
+              <div class="row density" id="density-row"></div>
+            </div>
+          </div>
+
+          <div class="row actions">
+            <button type="button" class="btn primary" id="start-btn">Start Game</button>
+            <button type="button" class="btn" id="demo-btn">Demo Game</button>
+          </div>
+
+          <p class="keyhint">
+            <kbd>&larr;</kbd><kbd>&uarr;</kbd><kbd>&darr;</kbd><kbd>&rarr;</kbd> rotate &middot; hold
+            <kbd>Shift</kbd> for x-ray &middot; <kbd>N</kbd> menu
+          </p>
+        </div>
+      </section>
+
+      <div id="splash">
+        <div class="splash-logo">SeekDepth</div>
+        <div class="splash-note">A 3D cascade puzzler</div>
+        <div class="splash-bar"><span></span></div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+    <noscript>
+      <div class="noscript">SeekDepth needs JavaScript and WebGL to render the cube.</div>
+    </noscript>
+  </body>
+</html>
