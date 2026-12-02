@@ -38,12 +38,14 @@ Project Layout
 Browser Build
 -------------
 `web/` contains a single-page Three.js build of the same game (keyboard/mouse/touch,
-full parity including the AI and demo mode). See `web/README.md`:
+full parity including the AI and demo mode, glass cube by default). See `web/README.md`
+for run/build, `web/AGENTS.md` for architecture and conventions, and
+`web/docs/game-design.md` for the rules review:
 
     cd web && npm install && npm run dev
     cd web && npm run build   # static bundle in web/dist
 
 Pushing to `main` builds and publishes it to https://sd.livive.net/ via
-`.github/workflows/deploy-pages.yml`. The browser build opens on a title screen with a
+`.github/workflows/deploy-gh.yml`. The browser build opens on a title screen with a
 How to Play panel and a guided tutorial; see `web/docs/game-design.md` for the rules
 review.

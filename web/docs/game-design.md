@@ -168,3 +168,29 @@ If none of those happen, add P1 + P3 and test again.
 - Aim preview + preview tooltip, crumble/view chips, in-game help.
 - Tutorial session support in `GameSession` (deterministic 3-cube, stats counters).
 - No balance changes: the rules are exactly as they were, only explained.
+
+## 8. See-through and the glass default
+
+Two iterations, because the first one was wrong:
+
+1. Shift used to hide the cube (cleared-cells-only wireframe) **and block input**. It was
+   renamed in spirit and reimplemented: the shell alpha-blends at 0.45 with back faces
+   drawn before front faces, so interior walls and cleared trails read through the cube.
+   Picking still runs against the front faces, so playing while see-through works.
+2. That made see-through a *mode*. The owner asked for it to be the **default**, so the
+   shell now sits at `SHELL_ALPHA = 0.66` and Shift/`X`/the eye button push it to
+   `XRAY_ALPHA = 0.22` plus the grid — "clearer", not "on".
+
+Tuning note: 0.58 washed the face gradient out with interior grid lines, 0.78 hid the
+interior again; 0.66 was the compromise. Both constants are at the top of
+`renderer.ts`. This is still a **readability** fix, not a rules fix: with nothing visible
+inside, glass mostly shows the far wall. **P1** is what would give it something to look at.
+
+## 9. Decision log
+
+- Title screen + rules + tutorial shipped; no balance changes.
+- See-through reworked from "hide the cube" to real glass; playable while glassy.
+- Glass made the default at the owner's request (solid-by-default was measured and
+  rejected: washed faces, doubled grid, and no interior to see on a fresh cube).
+- P1–P4 remain proposals. Nothing in section 4 has been implemented.
+

@@ -1,9 +1,14 @@
 # SeekDepth — browser build
 
 A single-page browser version of SeekDepth: a Three.js scene, a DOM/CSS shell, and the
-original game rules ported from `game/model.py` and `game/game_root.py`.
+original game rules ported from `game/model.py` and `game/game_root.py`. The cube is glass
+by default so you can read the inside while you play.
 
 The Python/Kivy app in the repo root is untouched and remains the reference build.
+
+**Working on this build?** Read [`AGENTS.md`](AGENTS.md) first — conventions, coordinate
+math, rendering invariants and the verification steps. Rules analysis and proposals live
+in [`docs/game-design.md`](docs/game-design.md).
 
 ## Run it
 
@@ -25,13 +30,17 @@ static host (Netlify, Cloudflare Pages, GitHub Pages, S3). No server code, no WA
 special headers. Only two files matter: `index.html` and `assets/*`.
 
 Pushing to `main` deploys the game to **https://sd.livive.net/** through
-`.github/workflows/deploy-pages.yml` (build → `actions/upload-pages-artifact` →
+`.github/workflows/deploy-gh.yml` (build → `actions/upload-pages-artifact` →
 `actions/deploy-pages`). The custom domain travels with the artifact via
 `web/public/CNAME`, which Vite copies into `dist/`.
 
 For that to work, the repository must have **Settings → Pages → Build and deployment →
 Source: GitHub Actions**. While it is set to "Deploy from a branch", GitHub serves the
 repository root through Jekyll and the workflow's deploy job has nowhere to publish.
+
+Live build check: fetch the site and compare the hashed `assets/index-*.js` name with a
+local `npm run build`. Pages caches HTML for ~10 minutes, so a stale page right after a
+deploy is normal.
 
 ## Controls
 
