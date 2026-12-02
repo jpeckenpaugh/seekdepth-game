@@ -2,7 +2,7 @@ Seekdepth
 =========
 
 SeekDepth is a 3D puzzle game inspired by the feel of Minesweeper. Rotate a cube, select blocks, and clear contiguous runs to score points in a turn-based match. The game supports 1-player (AI), 2-player, and demo modes, multiplier cells, and a crumble mechanic that trims the cube over time.
-
+ 
 Quick Start
 -----------
 - Create/activate your virtual environment.
