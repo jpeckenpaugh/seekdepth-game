@@ -72,11 +72,13 @@ this review**; P1–P3 are recommendations, not implemented.
 
 This does not change balance. It does remove the "what am I even looking at" problem.
 
-Note on making the cube semi-transparent *by default*: measured against a 6-cube with
-cavities carved out, a permanently glassy shell washes out the face gradient, doubles up
-the grid lines, and — on a fresh cube — reveals nothing, because the interior is solid.
-A default glass cube traded the crisp look for no information. Hence: solid by default,
-one tap to glass, and the run preview does the precise "how deep is this click" job.
+Note on transparency: the shell ships as glass by default (`SHELL_ALPHA = 0.66` in
+`renderer.ts`), because seeing the inside is the point of a 3D cube. The cost, measured on
+a 6-cube with cavities: the face gradient is softer and interior grid lines double up, so
+the near face is slightly less crisp than an opaque cube. The run preview still does the
+precise "how deep is this click" job, and the x-ray view (`0.22`) is one keypress/tap
+away when you need to read the interior clearly. If playtests say faces are too washed
+out, raise `SHELL_ALPHA` towards `0.8` — it is a single constant.
 
 ### P1 — make multipliers real (highest value, ~1 day)
 

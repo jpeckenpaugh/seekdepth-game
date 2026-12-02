@@ -20,8 +20,9 @@ export interface BoardData {
 
 const PLAYER_HEX = [0x33d9cc, 0xbf73e6] as const;
 
-/** Shell alpha while x-ray is engaged. */
-const GLASS_ALPHA = 0.45;
+/** The cube is glass by default; the x-ray view pushes it clearer still. */
+const SHELL_ALPHA = 0.66;
+const XRAY_ALPHA = 0.22;
 
 function playerRgb(player: number): [number, number, number] {
   const hex = PLAYER_HEX[player] ?? 0xffffff;
@@ -548,10 +549,10 @@ export class BoardRenderer {
 
   private applyXray(): void {
     const on = this.data.xray;
-    this.setShellAlpha(on ? GLASS_ALPHA : 1);
+    this.setShellAlpha(on ? XRAY_ALPHA : SHELL_ALPHA);
     if (this.outline) {
       this.outline.visible = true;
-      (this.outline.material as THREE.LineBasicMaterial).opacity = on ? 0.42 : 0.55;
+      (this.outline.material as THREE.LineBasicMaterial).opacity = on ? 0.3 : 0.45;
     }
     if (this.frame) this.frame.visible = on;
     if (this.ghosts) this.ghosts.visible = true;
