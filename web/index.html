@@ -59,7 +59,22 @@
 
         <div id="banner" class="banner" aria-live="polite"></div>
 
-        <button type="button" class="help-btn" id="help-btn" aria-label="How to play">?</button>
+        <div class="side-controls">
+          <button
+            type="button"
+            class="xray-btn"
+            id="xray-btn"
+            aria-pressed="false"
+            aria-label="See through the cube"
+            title="See through (Shift or X)"
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6-10-6-10-6z" />
+              <circle cx="12" cy="12" r="2.6" />
+            </svg>
+          </button>
+          <button type="button" class="help-btn" id="help-btn" aria-label="How to play">?</button>
+        </div>
         <div class="preview-tip hidden" id="preview-tip" aria-hidden="true"></div>
 
         <div class="bottom">
@@ -67,7 +82,10 @@
             <span class="chip" id="view-chip">Front view</span>
             <span class="chip" id="crumb-chip">Crumble in 2</span>
           </div>
-          <div class="hint" id="hint">Click a block to select · click again to clear the run</div>
+          <div class="hint" id="hint">
+            Click a block to select &middot; click again to clear &middot; hold
+            <kbd>Shift</kbd> or tap the eye to see through
+          </div>
           <div class="rotate-controls" id="rotate-controls" aria-label="Rotate the cube">
             <button type="button" data-dir="left" aria-label="Rotate left">&#9664;</button>
             <button type="button" data-dir="up" aria-label="Rotate up">&#9650;</button>
@@ -168,6 +186,13 @@
               <span
                 >Use the arrow keys or the pad to turn the cube. Each face exposes a new set of runs, so rotation
                 is how you reach blocks nobody else can.</span
+              >
+            </li>
+            <li>
+              <b>See through</b>
+              <span
+                >Hold <kbd>Shift</kbd> (or press <kbd>X</kbd>, or tap the eye button) to turn the cube to glass and
+                read the inside before you commit. You can still click while it is see-through.</span
               >
             </li>
             <li>

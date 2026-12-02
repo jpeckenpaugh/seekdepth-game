@@ -65,9 +65,18 @@ this review**; P1–P3 are recommendations, not implemented.
 - Aim preview: hovering a block outlines the whole run and shows "clears N blocks"; a
   selected block keeps that preview visible until you commit.
 - Crumble countdown chip ("Crumble in 2 turns"), view chip ("Left view").
+- See-through: hold Shift, press X, or tap the eye button to turn the shell to glass and
+  read the interior. Clicks still work while it is see-through, and the eye is always
+  visible so touch players get it too.
 - In-game `?` opens the rules; scores and multiplier counts stay on screen.
 
 This does not change balance. It does remove the "what am I even looking at" problem.
+
+Note on making the cube semi-transparent *by default*: measured against a 6-cube with
+cavities carved out, a permanently glassy shell washes out the face gradient, doubles up
+the grid lines, and — on a fresh cube — reveals nothing, because the interior is solid.
+A default glass cube traded the crisp look for no information. Hence: solid by default,
+one tap to glass, and the run preview does the precise "how deep is this click" job.
 
 ### P1 — make multipliers real (highest value, ~1 day)
 

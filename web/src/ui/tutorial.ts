@@ -85,7 +85,7 @@ export class Tutorial {
     {
       title: "That's the whole loop",
       body:
-        "Rotate for better runs, hunt multipliers, and beat the crumble to the points. Ready for a real cube?",
+        "Rotate for better runs, hunt multipliers, and beat the crumble to the points. Tip: hold Shift (or tap the eye button) to see through the cube while you plan. Ready for a real cube?",
       nextLabel: "Play now",
     },
   ];

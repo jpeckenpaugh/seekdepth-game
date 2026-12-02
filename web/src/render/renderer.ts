@@ -20,6 +20,9 @@ export interface BoardData {
 
 const PLAYER_HEX = [0x33d9cc, 0xbf73e6] as const;
 
+/** Shell alpha while x-ray is engaged. */
+const GLASS_ALPHA = 0.45;
+
 function playerRgb(player: number): [number, number, number] {
   const hex = PLAYER_HEX[player] ?? 0xffffff;
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];
@@ -81,8 +84,8 @@ function quadNeedsFlip(corners: readonly Vec3[], normal: Vec3): boolean {
 const easeOutQuad = (t: number): number => 1 - (1 - t) * (1 - t);
 
 /**
- * Flat shading that mirrors board.py's `_apply_light`: a viewer-fixed key light
- * plus a constant lift, so the cube keeps the chrome look of the Kivy build.
+ * Flat shading that mirrors board.py's `_apply_light`, with an alpha channel so
+ * the shell can be turned to glass on demand.
  */
 const NORMAL_SHADER = {
   vertex: /* glsl */ `
@@ -96,13 +99,14 @@ const NORMAL_SHADER = {
     }
   `,
   fragment: /* glsl */ `
+    uniform float uAlpha;
     varying vec3 vColor;
     varying vec3 vNormal;
     void main() {
       vec3 lightDir = normalize(vec3(0.10, 0.42, 1.0));
       float brightness = max(dot(normalize(vNormal), lightDir), 0.0);
       vec3 color = vColor * (0.35 + 0.65 * brightness) + vec3(0.19 * brightness);
-      gl_FragColor = vec4(clamp(color, 0.0, 1.0), 1.0);
+      gl_FragColor = vec4(clamp(color, 0.0, 1.0), uAlpha);
     }
   `,
 };
@@ -116,6 +120,8 @@ export class BoardRenderer {
   private cubeGroup = new THREE.Group();
 
   private solid: THREE.Mesh | null = null;
+  private solidBack: THREE.Mesh | null = null;
+  private uniforms = { uAlpha: { value: 1 } };
   private outline: THREE.LineSegments | null = null;
   private ghosts: THREE.LineSegments | null = null;
   private ghostFills: THREE.Mesh | null = null;
@@ -214,6 +220,7 @@ export class BoardRenderer {
     this.camera.near = Math.max(0.5, distance * 0.05);
     this.camera.far = distance * 6 + size * 6;
     this.camera.updateProjectionMatrix();
+
   };
 
   /** Camera distance multiplier + vertical bias, used to reframe the board. */
@@ -258,7 +265,7 @@ export class BoardRenderer {
     this.disposeMesh(this.preview);
     this.preview = null;
     const model = this.model;
-    if (!model || this.data.xray || this.previewCells.length === 0) return;
+    if (!model || this.previewCells.length === 0) return;
 
     const half = model.size / 2;
     const positions: number[] = [];
@@ -300,8 +307,10 @@ export class BoardRenderer {
 
   private buildSolid(): void {
     this.disposeMesh(this.solid);
+    this.disposeMesh(this.solidBack);
     this.disposeMesh(this.outline);
     this.solid = null;
+    this.solidBack = null;
     this.outline = null;
     this.quads = [];
 
@@ -368,14 +377,30 @@ export class BoardRenderer {
     geometry.computeBoundingSphere();
     geometry.computeVertexNormals();
 
-    const material = this.debugNormals
-      ? new THREE.MeshNormalMaterial()
-      : new THREE.ShaderMaterial({
-          vertexShader: NORMAL_SHADER.vertex,
-          fragmentShader: NORMAL_SHADER.fragment,
-        });
-    const mesh = new THREE.Mesh(geometry, material);
+    // Two passes so the cube can be seen through: back faces first, then the
+    // faces pointing at the camera. Depth writing is disabled while glassy,
+    // because the far side has to remain visible behind the near surface.
+    const makeMaterial = (side: THREE.Side): THREE.Material =>
+      this.debugNormals
+        ? new THREE.MeshNormalMaterial({ side })
+        : new THREE.ShaderMaterial({
+            vertexShader: NORMAL_SHADER.vertex,
+            fragmentShader: NORMAL_SHADER.fragment,
+            uniforms: this.uniforms,
+            side,
+            transparent: true,
+            depthWrite: false,
+          });
+
+    const back = new THREE.Mesh(geometry, makeMaterial(THREE.BackSide));
+    back.frustumCulled = false;
+    back.renderOrder = 1;
+    this.cubeGroup.add(back);
+    this.solidBack = back;
+
+    const mesh = new THREE.Mesh(geometry, makeMaterial(THREE.FrontSide));
     mesh.frustumCulled = false;
+    mesh.renderOrder = 2;
     this.cubeGroup.add(mesh);
     this.solid = mesh;
 
@@ -523,10 +548,28 @@ export class BoardRenderer {
 
   private applyXray(): void {
     const on = this.data.xray;
-    if (this.solid) this.solid.visible = !on;
-    if (this.outline) this.outline.visible = !on;
+    this.setShellAlpha(on ? GLASS_ALPHA : 1);
+    if (this.outline) {
+      this.outline.visible = true;
+      (this.outline.material as THREE.LineBasicMaterial).opacity = on ? 0.42 : 0.55;
+    }
     if (this.frame) this.frame.visible = on;
     if (this.ghosts) this.ghosts.visible = true;
+  }
+
+  /** 1 = solid shell, < 1 = see-through glass (x-ray). */
+  setShellAlpha(alpha: number): void {
+    const glassy = alpha < 1;
+    this.uniforms.uAlpha.value = alpha;
+
+    for (const mesh of [this.solid, this.solidBack]) {
+      if (!mesh || this.debugNormals) continue;
+      const material = mesh.material as THREE.ShaderMaterial;
+      material.transparent = glassy;
+      material.depthWrite = !glassy;
+      material.needsUpdate = true;
+    }
+    if (this.solidBack) this.solidBack.visible = glassy;
   }
 
   // ------------------------------------------------------------------ selection
@@ -539,7 +582,7 @@ export class BoardRenderer {
     this.hasSelection = !!cell;
     this.selectedCell = cell;
     if (!this.selectionGroup.children.length) this.buildSelectionGroup();
-    this.selectionGroup.visible = !!cell && !this.data.xray;
+    this.selectionGroup.visible = !!cell;
     this.updateSelectionTransform();
   }
 
@@ -577,7 +620,7 @@ export class BoardRenderer {
 
   setHover(cell: Cell | null): void {
     if (!this.hoverGroup.children.length) this.buildHoverGroup();
-    const show = !!cell && !this.data.xray;
+    const show = !!cell;
     this.hoverGroup.visible = show;
     if (!cell || !show) return;
     const half = (this.model?.size ?? 10) / 2;
@@ -642,7 +685,7 @@ export class BoardRenderer {
   // ------------------------------------------------------------------ picking
 
   pick(clientX: number, clientY: number): PickResult | null {
-    if (!this.solid || this.data.xray) return null;
+    if (!this.solid) return null;
     const rect = this.canvas.getBoundingClientRect();
     this.pointer.set(
       ((clientX - rect.left) / rect.width) * 2 - 1,
@@ -657,6 +700,7 @@ export class BoardRenderer {
     }
     return null;
   }
+
 
   // ------------------------------------------------------------------ loop
 

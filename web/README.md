@@ -40,7 +40,7 @@ repository root through Jekyll and the workflow's deploy job has nowhere to publ
 | Click a block | Select it (highlighted in the current player's colour, with the run outlined) |
 | Click it again | Clear it and every contiguous block behind it |
 | Arrow keys / on-screen pad | Rotate the cube |
-| Hold `Shift` | X-ray view of everything cleared so far |
+| Hold `Shift` / `X` / eye button | See through the cube (you can still click) |
 | `D` | Toggle the full removed-cell history |
 | `?` / `H` | How to Play |
 | `N` / `Esc` | Back to the menu |

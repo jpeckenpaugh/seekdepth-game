@@ -1046,32 +1046,51 @@ body.tutorial .hint {
 
 /* ------------------------------------------------------------------ misc hud */
 
-.help-btn {
+.side-controls {
   position: absolute;
   right: clamp(12px, 2vw, 24px);
   bottom: clamp(12px, 2.4vh, 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.help-btn,
+.xray-btn {
+  display: grid;
+  place-items: center;
   width: clamp(34px, 4.4vh, 44px);
   height: clamp(34px, 4.4vh, 44px);
   border-radius: 50%;
   border: 1px solid rgba(255, 255, 255, 0.4);
   background: rgba(255, 255, 255, 0.14);
   color: rgba(255, 255, 255, 0.92);
+  font: inherit;
   font-size: clamp(15px, 1.9vh, 19px);
   font-weight: 700;
   cursor: pointer;
-  pointer-events: auto;
   backdrop-filter: blur(3px);
   transition:
     background 0.15s ease,
+    color 0.15s ease,
     transform 0.1s ease;
 }
 
-.help-btn:hover {
+.help-btn:hover,
+.xray-btn:hover {
   background: rgba(255, 255, 255, 0.26);
 }
 
-.help-btn:active {
+.help-btn:active,
+.xray-btn:active {
   transform: scale(0.94);
+}
+
+.xray-btn.active {
+  background: rgba(255, 255, 255, 0.36);
+  color: #07323f;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.32);
 }
 
 .preview-tip {

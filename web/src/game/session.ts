@@ -278,7 +278,7 @@ export class GameSession {
   // ---------------------------------------------------------------- input
 
   handleBoardClick(cell: Cell, normal: Vec3): void {
-    if (!this.canInteract() || this.showClearedOnly) return;
+    if (!this.canInteract()) return;
     if (this.selected && sameCell(this.selected, cell)) {
       const usedNormal = this.selectedNormal ?? normal;
       const target = this.selected;

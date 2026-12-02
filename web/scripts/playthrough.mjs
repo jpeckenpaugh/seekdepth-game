@@ -197,6 +197,14 @@ try {
   await mobile.tap("#start-btn");
   await sleep(3200);
   await mobile.screenshot({ path: `${OUT}/web-mobile-game.png` });
+
+  await mobile.tap("#xray-btn");
+  await sleep(500);
+  await mobile.screenshot({ path: `${OUT}/web-mobile-xray.png` });
+  const mobileXray = await mobile.evaluate(() => window.__seekdepth.session().showClearedOnly);
+  if (!mobileXray) problems.push("the eye button did not enable see-through on mobile");
+  await mobile.tap("#xray-btn");
+  await sleep(300);
 } catch (error) {
   problems.push(`fatal: ${error.stack ?? error.message}`);
 } finally {

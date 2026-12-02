@@ -98,8 +98,37 @@ try {
   await page.keyboard.down("Shift");
   await sleep(300);
   await page.screenshot({ path: `${OUT}/web-xray.png` });
+
+  const beforeXrayClick = await page.evaluate(() => window.__seekdepth.session().scores.slice());
+  const target = await page.evaluate(() => {
+    const r = window.__seekdepth.renderer;
+    const box = document.querySelector("canvas").getBoundingClientRect();
+    for (let gy = 0.2; gy <= 0.8; gy += 0.04) {
+      for (let gx = 0.2; gx <= 0.8; gx += 0.04) {
+        const x = box.left + box.width * gx;
+        const y = box.top + box.height * gy;
+        if (r.pick(x, y)) return { x, y };
+      }
+    }
+    return null;
+  });
+  if (!target) problems.push("could not find a pickable block while see-through");
+  else {
+    await page.mouse.click(target.x, target.y);
+    await sleep(250);
+    await page.mouse.click(target.x, target.y);
+    await sleep(1400);
+  }
+  const afterXrayClick = await page.evaluate(() => window.__seekdepth.session().scores.slice());
+  const xrayRemoved =
+    afterXrayClick[0] + afterXrayClick[1] > beforeXrayClick[0] + beforeXrayClick[1];
+  console.log("click while x-ray:", JSON.stringify({ beforeXrayClick, afterXrayClick, target }));
+  if (!xrayRemoved) problems.push("could not click while the cube was see-through");
+
   await page.keyboard.up("Shift");
   await sleep(200);
+  const xrayOff = await page.evaluate(() => window.__seekdepth.session().showClearedOnly);
+  if (xrayOff) problems.push("x-ray stayed on after releasing shift");
 
   if (state.phase !== "playing") problems.push(`phase was ${state.phase}`);
   if (!selected) problems.push("clicking the board did not select a cell");

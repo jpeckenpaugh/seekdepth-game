@@ -23,6 +23,8 @@ let session!: GameSession;
 let lastState: MenuState | null = null;
 let screen: "title" | "setup" | "game" | "tutorial" = "title";
 let hover: PickResult | null = null;
+let xrayHeld = false;
+let xrayPinned = false;
 
 // ------------------------------------------------------------------ session view
 
@@ -111,6 +113,7 @@ tutorial = new Tutorial({
 
 function showTitle(): void {
   tutorial.stop();
+  resetXray();
   rules.close();
   session.openMenu();
   hud.hide();
@@ -127,6 +130,7 @@ function showTitle(): void {
 
 function showSetup(): void {
   tutorial.stop();
+  resetXray();
   rules.close();
   session.openMenu();
   hud.hide();
@@ -145,6 +149,7 @@ function showSetup(): void {
 function startRound(state: MenuState, demo: boolean): void {
   lastState = state;
   tutorial.stop();
+  resetXray();
   rules.close();
   titleEl.classList.add("hidden");
   menuEl.classList.add("hidden");
@@ -161,6 +166,7 @@ function startRound(state: MenuState, demo: boolean): void {
 
 function startTutorial(): void {
   rules.close();
+  resetXray();
   titleEl.classList.add("hidden");
   menuEl.classList.add("hidden");
   hud.hideEndgame();
@@ -208,6 +214,21 @@ function isPlaying(): boolean {
   return screen === "game" || screen === "tutorial";
 }
 
+function refreshXray(): void {
+  const on = xrayHeld || xrayPinned;
+  document.querySelector("#xray-btn")?.classList.toggle("active", on);
+  if (!session || session.gameOver) return;
+  if (session.showClearedOnly === on) return;
+  session.showClearedOnly = on;
+  view.boardChanged();
+}
+
+function resetXray(): void {
+  xrayHeld = false;
+  xrayPinned = false;
+  refreshXray();
+}
+
 // ------------------------------------------------------------------ pointer
 
 let hoverFrame = 0;
@@ -217,7 +238,7 @@ canvas.addEventListener("pointermove", (event) => {
   if (event.pointerType !== "mouse" || hoverFrame) return;
   hoverFrame = requestAnimationFrame(() => {
     hoverFrame = 0;
-    if (!session.canInteract() || session.showClearedOnly) {
+    if (!session.canInteract()) {
       hover = null;
       renderer.setHover(null);
       renderer.setPreview(null);
@@ -244,7 +265,7 @@ canvas.addEventListener("pointerleave", () => {
 canvas.addEventListener("pointerdown", (event) => {
   if (!isPlaying() || rules.isOpen()) return;
   if (event.pointerType === "mouse" && event.button !== 0) return;
-  if (!session.canInteract() || session.showClearedOnly) return;
+  if (!session.canInteract()) return;
   const hit = renderer.pick(event.clientX, event.clientY);
   if (!hit) return;
   hover = hit;
@@ -301,12 +322,14 @@ window.addEventListener("keydown", (event) => {
   }
 
   if (event.key === "Shift") {
-    if (!session.gameOver && !session.showClearedOnly) {
-      session.showClearedOnly = true;
-      hover = null;
-      renderer.setHover(null);
-      view.boardChanged();
-    }
+    xrayHeld = true;
+    refreshXray();
+    return;
+  }
+
+  if (key === "x") {
+    xrayPinned = !xrayPinned;
+    refreshXray();
     return;
   }
 
@@ -340,17 +363,13 @@ window.addEventListener("keydown", (event) => {
 
 window.addEventListener("keyup", (event) => {
   if (event.key !== "Shift") return;
-  if (!session.gameOver && session.showClearedOnly) {
-    session.showClearedOnly = false;
-    view.boardChanged();
-  }
+  xrayHeld = false;
+  refreshXray();
 });
 
 window.addEventListener("blur", () => {
-  if (!session.gameOver && session.showClearedOnly) {
-    session.showClearedOnly = false;
-    view.boardChanged();
-  }
+  xrayHeld = false;
+  refreshXray();
 });
 
 // ------------------------------------------------------------------ buttons
@@ -360,6 +379,10 @@ document.querySelector("#howto-btn")?.addEventListener("click", () => rules.open
 document.querySelector("#tutorial-btn")?.addEventListener("click", () => startTutorial());
 document.querySelector("#setup-back")?.addEventListener("click", () => showTitle());
 document.querySelector("#help-btn")?.addEventListener("click", () => rules.open());
+document.querySelector("#xray-btn")?.addEventListener("click", () => {
+  xrayPinned = !xrayPinned;
+  refreshXray();
+});
 
 for (const button of document.querySelectorAll<HTMLButtonElement>("#rotate-controls button")) {
   button.addEventListener("click", () => {

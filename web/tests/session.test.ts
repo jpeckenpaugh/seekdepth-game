@@ -124,6 +124,20 @@ describe("GameSession", () => {
     expect(session.canInteract()).toBe(false);
   });
 
+  it("still accepts clicks while the see-through view is on", async () => {
+    const session = await startSession(4);
+    forcePlayer(session, 0);
+    session.showClearedOnly = true;
+
+    expect(session.canInteract()).toBe(true);
+    const cell: Cell = { x: 1, y: 1, z: 0 };
+    session.handleBoardClick(cell, FRONT);
+    session.handleBoardClick(cell, FRONT);
+    await settle(1500);
+
+    expect(session.scores[0]).toBeGreaterThan(0);
+  });
+
   it("keeps the cube orientation in sync while rotating", async () => {
     const session = await startSession(4);
     forcePlayer(session, 0);
