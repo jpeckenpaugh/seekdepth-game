@@ -1,0 +1,8 @@
+[game]
+default_size = 5
+multipliers_enabled = true
+multiplier_density = "normal"
+
+[display]
+window_width = 1280
+window_height = 800

@@ -1,0 +1,18 @@
+[project]
+name = "seekdepth-game"
+version = "0.1.0"
+description = "3D puzzle game inspired by Minesweeper, built with Kivy and Three.js."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "kivy>=2.3.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
