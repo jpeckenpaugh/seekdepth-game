@@ -55,8 +55,21 @@ playable without any subscriber. The event detail is versioned:
 ```
 
 Current types are `session.start`, `turn.start`, `move.complete`,
-`multiplier.trigger`, `board.crumble`, and `game.over`. The `game.over` payload
-includes `winner`, `humanPlayer`, `result`, scores, and round stats.
+`multiplier.trigger`, `board.crumble`, `game.over`, `autoplay.start`, and
+`autoplay.stop`. The `game.over` payload includes `winner`, `humanPlayer`,
+`result`, scores, and round stats.
+
+The game also exposes an optional controller for observers:
+
+```js
+window.seekdepth.control.startAutoplay(60); // drive player 1 for up to 60s
+window.seekdepth.control.stopAutoplay("user");
+window.seekdepth.control.isAutoplaying();
+```
+
+Autoplay only runs during a 1-player game, waits for the human’s turn and any
+animations to settle, and stops automatically on user input, timeout, screen
+change, or game over.
 
 ## Controls
 

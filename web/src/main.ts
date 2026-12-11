@@ -7,6 +7,7 @@ import { Hud } from "./ui/hud";
 import { Menu, type MenuState } from "./ui/menu";
 import { Rules } from "./ui/rules";
 import { Tutorial } from "./ui/tutorial";
+import { emitGameEvent } from "./game/events";
 
 const canvas = document.querySelector<HTMLCanvasElement>("#board")!;
 const titleEl = document.querySelector<HTMLElement>("#title")!;
@@ -80,6 +81,87 @@ const view: SessionView = {
 
 session = new GameSession(view, 10);
 
+// ------------------------------------------------------------------ autoplay
+
+let autoplayActive = false;
+let autoplayUntil = 0;
+let autoplayTimer: ReturnType<typeof window.setTimeout> | null = null;
+
+function scheduleAutoplay(delay = 400): void {
+  if (!autoplayActive) return;
+  if (autoplayTimer) window.clearTimeout(autoplayTimer);
+  autoplayTimer = window.setTimeout(autoplayStep, delay);
+}
+
+function stopAutoplay(reason = "manual"): void {
+  if (!autoplayActive) return;
+  autoplayActive = false;
+  if (autoplayTimer) {
+    window.clearTimeout(autoplayTimer);
+    autoplayTimer = null;
+  }
+  emitGameEvent("autoplay.stop", { reason, player: 0 });
+}
+
+function autoplayStep(): void {
+  autoplayTimer = null;
+  if (!autoplayActive) return;
+  if (Date.now() >= autoplayUntil) {
+    stopAutoplay("timeout");
+    return;
+  }
+  if (!session || screen !== "game" || session.gameOver || session.phase !== "playing") {
+    stopAutoplay(session?.gameOver ? "game-over" : "screen");
+    return;
+  }
+  if (session.currentPlayer !== 0 || !session.canInteract() || session.busy) {
+    scheduleAutoplay(320);
+    return;
+  }
+
+  const normal = session.viewNormal;
+  const moves = session.selectableCells().map((cell) => ({
+    cell,
+    count: session.previewCells(cell, normal).length,
+  }));
+  if (moves.length === 0) {
+    scheduleAutoplay(400);
+    return;
+  }
+  moves.sort((left, right) => right.count - left.count);
+  const target = moves[0].cell;
+  session.handleBoardClick(target, normal);
+  session.handleBoardClick(target, normal);
+  scheduleAutoplay(680);
+}
+
+function startAutoplay(seconds = 60): boolean {
+  if (autoplayActive) return true;
+  if (screen !== "game" || !session || session.phase !== "playing" || session.gameOver) {
+    return false;
+  }
+  if (session.playerCount !== 1 || session.demoMode || session.tutorialMode) {
+    return false;
+  }
+  autoplayActive = true;
+  autoplayUntil = Date.now() + Math.max(5, seconds) * 1000;
+  emitGameEvent("autoplay.start", { seconds, player: 0 });
+  scheduleAutoplay(260);
+  return true;
+}
+
+function stopAutoplayOnUser(event: Event): void {
+  if (!autoplayActive) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest("#idx-agent, #idx-avatar-stage")) {
+    return;
+  }
+  stopAutoplay("user");
+}
+
+window.addEventListener("pointerdown", stopAutoplayOnUser, true);
+window.addEventListener("keydown", stopAutoplayOnUser, true);
+
 // ------------------------------------------------------------------ ui
 
 const hud = new Hud(hudEl, {
@@ -112,6 +194,7 @@ tutorial = new Tutorial({
 // ------------------------------------------------------------------ screens
 
 function showTitle(): void {
+  stopAutoplay("screen");
   tutorial.stop();
   resetXray();
   rules.close();
@@ -129,6 +212,7 @@ function showTitle(): void {
 }
 
 function showSetup(): void {
+  stopAutoplay("screen");
   tutorial.stop();
   resetXray();
   rules.close();
@@ -147,6 +231,7 @@ function showSetup(): void {
 }
 
 function startRound(state: MenuState, demo: boolean): void {
+  stopAutoplay("screen");
   lastState = state;
   tutorial.stop();
   resetXray();
@@ -165,6 +250,7 @@ function startRound(state: MenuState, demo: boolean): void {
 }
 
 function startTutorial(): void {
+  stopAutoplay("screen");
   rules.close();
   resetXray();
   titleEl.classList.add("hidden");
@@ -412,6 +498,14 @@ declare global {
       screen: () => string;
       selectableCells: () => ReturnType<GameSession["selectableCells"]>;
     };
+    seekdepth?: {
+      version: number;
+      control: {
+        startAutoplay: (seconds?: number) => boolean;
+        stopAutoplay: (reason?: string) => void;
+        isAutoplaying: () => boolean;
+      };
+    };
   }
 }
 
@@ -423,4 +517,13 @@ window.__seekdepth = {
   tutorial,
   screen: () => screen,
   selectableCells: () => session.selectableCells(),
+};
+
+window.seekdepth = {
+  version: 1,
+  control: {
+    startAutoplay,
+    stopAutoplay,
+    isAutoplaying: () => autoplayActive,
+  },
 };

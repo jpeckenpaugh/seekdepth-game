@@ -340,6 +340,14 @@ export class GameSession {
     return this.inputEnabled && !this.gameOver && this.phase === "playing";
   }
 
+  get busy(): boolean {
+    return this.isRotating || this.sequenceActive || this.aiInProgress;
+  }
+
+  get viewNormal(): Vec3 {
+    return viewFaceNormal(this.front);
+  }
+
   clearSelection(): void {
     this.selected = null;
     this.selectedNormal = null;
