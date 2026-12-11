@@ -1,6 +1,6 @@
 # SeekDepth web build — agent notes
 
-The live game: **https://sd.livive.net/** (`web/src`, three.js SPA, built by Vite).
+The live game: **https://seek-depth.net/** (`web/src`, three.js SPA, built by Vite).
 This file is the grounding doc for anyone (human or agent) changing it. Read it before
 touching the renderer, the rules, or the deploy.
 
@@ -258,4 +258,4 @@ Not implemented, in rough priority order (see `docs/game-design.md` for reasonin
 - **2026-12-02** — Glass made the **default** (0.66) on the owner's instruction; Shift/X/eye
   now mean "clearer", not "on".
 - **2026-12-02** — Deploy workflow fixed after rename; live bundle verified at
-  https://sd.livive.net/.
+  https://seek-depth.net/.

@@ -1048,7 +1048,7 @@ body.tutorial .hint {
 
 .side-controls {
   position: absolute;
-  right: clamp(12px, 2vw, 24px);
+  left: clamp(12px, 2vw, 24px);
   bottom: clamp(12px, 2.4vh, 26px);
   display: flex;
   flex-direction: column;

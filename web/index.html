@@ -2,15 +2,37 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
+    <script>
+      if (location.hostname === "sd.livive.net" || location.hostname === "www.sd.livive.net") {
+        location.replace(
+          "https://seek-depth.net" +
+            location.pathname +
+            location.search +
+            location.hash,
+        );
+      }
+    </script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no"
     />
     <meta name="theme-color" content="#2fbfc8" />
+    <link rel="canonical" href="https://seek-depth.net/" />
+    <meta property="og:url" content="https://seek-depth.net/" />
     <meta
       name="description"
       content="SeekDepth is a 3D cascade puzzler: rotate a cube, clear runs of blocks, and out-score your rival before the crumble eats the board."
     />
+    <script src="https://idx.getops.net/idx.js?v=27" defer></script>
+    <style>
+      /* Lift INDEX above the touch rotation pad on narrow screens. */
+      @media (max-width: 640px) {
+        #idx-agent,
+        #idx-avatar-stage {
+          bottom: 112px !important;
+        }
+      }
+    </style>
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2326b399'/%3E%3Cpath d='M16 5l9 5.2v10.4L16 26l-9-5.4V10.2z' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3Cpath d='M7 10.2l9 5.3 9-5.3M16 15.5V26' stroke='%23fff' stroke-width='2.2' fill='none'/%3E%3C/svg%3E"
@@ -248,6 +270,8 @@
         <div class="splash-bar"><span></span></div>
       </div>
     </div>
+
+    <div id="idx-avatar-stage" aria-hidden="true" style="position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:999998;width:104px;height:104px;line-height:0;pointer-events:none"><svg viewBox="0 0 52 52" aria-hidden="true" focusable="false" style="display:block;width:100%;height:100%;filter:drop-shadow(0 6px 10px rgba(15,23,42,.2))"><circle cx="26" cy="26" r="23.5" fill="#c6cfdb" stroke="#a4b1c3" stroke-width="2"></circle></svg></div>
 
     <script type="module" src="/src/main.ts"></script>
     <noscript>

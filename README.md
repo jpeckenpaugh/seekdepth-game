@@ -11,17 +11,17 @@ SeekDepth is a 3D cascade puzzler: rotate a cube of blocks, clear contiguous run
 Ships as a Three.js browser game plus a Python/Kivy desktop reference build.
 
 [![CI](https://github.com/jpeckenpaugh/seekdepth-game/actions/workflows/ci.yml/badge.svg)](https://github.com/jpeckenpaugh/seekdepth-game/actions/workflows/ci.yml)
-[![Deploy](https://github.com/jpeckenpaugh/seekdepth-game/actions/workflows/deploy-gh.yml/badge.svg)](https://sd.livive.net/)
+[![Deploy](https://github.com/jpeckenpaugh/seekdepth-game/actions/workflows/deploy-gh.yml/badge.svg)](https://seek-depth.net/)
 
-**▶ [Play in the browser](https://sd.livive.net/)** — rotate the glass cube, select a
+**▶ [Play in the browser](https://seek-depth.net/)** — rotate the glass cube, select a
 block twice, and watch the run clear.
 
 <p align="center">
-  <a href="https://sd.livive.net/">
+  <a href="https://seek-depth.net/">
     <img src="docs/assets/demos/latest/demo.gif" alt="SeekDepth demo: rotating the cube, selecting blocks, clearing runs, and scoring multipliers" width="100%">
   </a>
 </p>
-<p align="center"><sub>Live browser build · <a href="https://sd.livive.net/">Play now</a> · <a href="https://www.livive.net/p/seekdepth-game/">Livive project page</a></sub></p>
+<p align="center"><sub>Live browser build · <a href="https://seek-depth.net/">Play now</a> · <a href="https://www.livive.net/p/seekdepth-game/">Livive project page</a></sub></p>
 
 ## What it is
 
