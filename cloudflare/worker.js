@@ -1,8 +1,13 @@
 /**
  * SeekDepth edge bridge.
  *
- * Route: seek-depth.net/*
+ * Routes:
+ *   seek-depth.net/*
+ *   www.seek-depth.net/*
  * Origin: https://sd.livive.net
+ *
+ * www.seek-depth.net permanently redirects to the apex domain with path and
+ * query string preserved.
  *
  * The game continues to deploy from GitHub Pages to sd.livive.net. This Worker
  * makes seek-depth.net the public address while leaving the GitHub setup alone.
@@ -13,6 +18,14 @@
  */
 export default {
   async fetch(request) {
+    const incoming = new URL(request.url);
+    if (incoming.hostname === "www.seek-depth.net") {
+      incoming.protocol = "https:";
+      incoming.hostname = "seek-depth.net";
+      incoming.port = "";
+      return Response.redirect(incoming.toString(), 301);
+    }
+
     const upstream = new URL(request.url);
     upstream.protocol = "https:";
     upstream.hostname = "sd.livive.net";
