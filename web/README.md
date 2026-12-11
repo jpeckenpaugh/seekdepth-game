@@ -44,6 +44,20 @@ Live build check: fetch the site and compare the hashed `assets/index-*.js` name
 local `npm run build`. Pages caches HTML for ~10 minutes, so a stale page right after a
 deploy is normal.
 
+## Game events
+
+The game emits optional `seekdepth:event` CustomEvents on `window` for observers
+such as the INDEX avatar. Nothing needs to listen: the game remains fully
+playable without any subscriber. The event detail is versioned:
+
+```js
+{ v: 1, type, at, data }
+```
+
+Current types are `session.start`, `turn.start`, `move.complete`,
+`multiplier.trigger`, `board.crumble`, and `game.over`. The `game.over` payload
+includes `winner`, `humanPlayer`, `result`, scores, and round stats.
+
 ## Controls
 
 | Input | Action |

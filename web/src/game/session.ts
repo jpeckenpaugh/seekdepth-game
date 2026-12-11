@@ -1,5 +1,6 @@
 import { CubeModel } from "./model";
 import { CellType, cellKey, sameCell, type Cell, type Density, type Vec3 } from "./types";
+import { emitGameEvent } from "./events";
 import {
   collectRay,
   hasSelectableMoves,
@@ -134,6 +135,49 @@ export class GameSession {
     this.resetOrientation();
   }
 
+  private get eventMode(): "tutorial" | "demo" | "1p" | "2p" {
+    if (this.tutorialMode) return "tutorial";
+    if (this.demoMode) return "demo";
+    return this.playerCount === 1 ? "1p" : "2p";
+  }
+
+  private emitSessionStart(): void {
+    emitGameEvent("session.start", {
+      mode: this.eventMode,
+      size: this.gridSize,
+      playerCount: this.playerCount,
+      multipliers: this.multipliersEnabled,
+      density: this.multiplierDensity,
+      crumbleRate: this.crumbleRate,
+    });
+  }
+
+  private emitTurnStart(): void {
+    emitGameEvent("turn.start", {
+      mode: this.eventMode,
+      player: this.currentPlayer,
+      turn: this.stats.turns + 1,
+      scores: [...this.scores],
+      crumbleIn: this.crumbleIn,
+      view: this.viewName,
+    });
+  }
+
+  private emitMoveComplete(): void {
+    const player = this.currentPlayer;
+    emitGameEvent("move.complete", {
+      mode: this.eventMode,
+      player,
+      cleared: this.removedThisTurn.length,
+      cells: this.removedThisTurn.map(({ cell }) => cell),
+      points: this.removedThisTurn.length,
+      score: player >= 0 ? this.scores[player] : 0,
+      scores: [...this.scores],
+      crumbleIn: this.crumbleIn,
+      view: this.viewName,
+    });
+  }
+
   // ---------------------------------------------------------------- lifecycle
 
   openMenu(): void {
@@ -207,6 +251,7 @@ export class GameSession {
   private beginRound(): void {
     this.phase = "playing";
     this.clearTimers();
+    this.emitSessionStart();
     this.newGame();
   }
 
@@ -374,7 +419,10 @@ export class GameSession {
     this.view.boardChanged();
     this.refreshStatus();
 
-    if (finished) this.advanceTurn();
+    if (finished) {
+      this.emitMoveComplete();
+      this.advanceTurn();
+    }
   }
 
   private hasAdjacentSpecial(cell: Cell): boolean {
@@ -401,6 +449,13 @@ export class GameSession {
     if (this.currentPlayer >= 0) this.multiplierCounts[this.currentPlayer][cellType] += 1;
     this.stats.multipliers += 1;
     this.view.onPower(cellType, this.currentPlayer);
+    emitGameEvent("multiplier.trigger", {
+      mode: this.eventMode,
+      player: this.currentPlayer,
+      cellType,
+      cell,
+      scores: [...this.scores],
+    });
 
     this.removalPauseSteps = Math.max(this.removalPauseSteps, 4);
     const axes: Vec3[] = [this.normalizeAxis(this.right)];
@@ -441,6 +496,7 @@ export class GameSession {
 
     this.refreshStatus();
     if (this.checkGameOver()) return;
+    this.emitTurnStart();
     this.maybeStartAiTurn(this.demoMode ? 1.2 : 0.6);
   }
 
@@ -475,6 +531,32 @@ export class GameSession {
     } else {
       message = "Tie Game";
     }
+
+    const winner =
+      this.scores[0] === this.scores[1] ? null : this.scores[0] > this.scores[1] ? 0 : 1;
+    const humanPlayer =
+      this.playerCount === 1 && !this.demoMode && !this.tutorialMode ? 0 : null;
+    let result: "win" | "loss" | "tie" | "finished";
+    if (humanPlayer === null) {
+      result = winner === null ? "tie" : "finished";
+    } else {
+      result =
+        this.scores[humanPlayer] === this.scores[1 - humanPlayer]
+          ? "tie"
+          : this.scores[humanPlayer] > this.scores[1 - humanPlayer]
+            ? "win"
+            : "loss";
+    }
+    emitGameEvent("game.over", {
+      mode: this.eventMode,
+      message,
+      winner,
+      humanPlayer,
+      result,
+      scores: [...this.scores],
+      stats: { ...this.stats },
+      view: this.viewName,
+    });
 
     this.view.boardChanged();
     this.refreshStatus();
@@ -517,6 +599,12 @@ export class GameSession {
     this.stats.crumbles += 1;
     this.view.shake();
     this.view.boardChanged();
+    emitGameEvent("board.crumble", {
+      mode: this.eventMode,
+      removed: toRemove.length,
+      crumbleIn: this.crumbleIn,
+      turn: this.stats.turns,
+    });
   }
 
   private initialShrinkFrontier(): Map<string, Cell> {
@@ -620,6 +708,7 @@ export class GameSession {
     this.currentPlayer = this.tutorialMode ? 0 : Math.random() < 0.5 ? 0 : 1;
     this.view.onBanner(this.currentPlayer);
     this.refreshStatus();
+    this.emitTurnStart();
     this.maybeStartAiTurn(this.demoMode ? 1.4 : 1.0);
   }
 
