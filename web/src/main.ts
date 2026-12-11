@@ -505,6 +505,13 @@ declare global {
         stopAutoplay: (reason?: string) => void;
         isAutoplaying: () => boolean;
       };
+      actions: {
+        openRules: () => boolean;
+        startQuickGame: () => boolean;
+        startTutorial: () => boolean;
+        takeWheel: (seconds?: number) => boolean;
+        getScreen: () => string;
+      };
     };
   }
 }
@@ -525,5 +532,24 @@ window.seekdepth = {
     startAutoplay,
     stopAutoplay,
     isAutoplaying: () => autoplayActive,
+  },
+  actions: {
+    openRules: () => {
+      rules.open();
+      return true;
+    },
+    startQuickGame: () => {
+      startRound(lastState ?? menu.state, false);
+      return true;
+    },
+    startTutorial: () => {
+      startTutorial();
+      return true;
+    },
+    takeWheel: (seconds = 60) => {
+      startRound(lastState ?? menu.state, false);
+      return startAutoplay(seconds);
+    },
+    getScreen: () => screen,
   },
 };

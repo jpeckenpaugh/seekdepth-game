@@ -71,6 +71,16 @@ Autoplay only runs during a 1-player game, waits for the human’s turn and any
 animations to settle, and stops automatically on user input, timeout, screen
 change, or game over.
 
+A separate action surface lets an observer drive the UI without DOM clicks:
+
+```js
+window.seekdepth.actions.openRules();
+window.seekdepth.actions.startQuickGame();
+window.seekdepth.actions.startTutorial();
+window.seekdepth.actions.takeWheel(60);
+window.seekdepth.actions.getScreen();
+```
+
 ## Controls
 
 | Input | Action |
