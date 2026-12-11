@@ -55,9 +55,11 @@ playable without any subscriber. The event detail is versioned:
 ```
 
 Current types are `session.start`, `turn.start`, `move.complete`,
-`multiplier.trigger`, `board.crumble`, `game.over`, `autoplay.start`, and
-`autoplay.stop`. The `game.over` payload includes `winner`, `humanPlayer`,
-`result`, scores, and round stats.
+`multiplier.trigger`, `board.crumble`, `game.over`, `autoplay.start`,
+`autoplay.stop`, and `autoplay.input`. Autoplay input events describe the
+controller gestures INDEX should animate: `press` or `rotate-left`,
+`rotate-right`, `rotate-up`, `rotate-down`. The `game.over` payload includes
+`winner`, `humanPlayer`, `result`, scores, and round stats.
 
 The game also exposes an optional controller for observers:
 

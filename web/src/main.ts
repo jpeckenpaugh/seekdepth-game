@@ -85,6 +85,7 @@ session = new GameSession(view, 10);
 
 let autoplayActive = false;
 let autoplayUntil = 0;
+let autoplayMoves = 0;
 let autoplayTimer: ReturnType<typeof window.setTimeout> | null = null;
 
 function scheduleAutoplay(delay = 400): void {
@@ -128,8 +129,25 @@ function autoplayStep(): void {
     scheduleAutoplay(400);
     return;
   }
+
+  autoplayMoves += 1;
+  if (autoplayMoves % 4 === 0) {
+    const directions = ["left", "right", "up", "down"] as const;
+    const direction =
+      directions[Math.floor(Math.random() * directions.length)];
+    emitGameEvent("autoplay.input", {
+      input: `rotate-${direction}`,
+      direction,
+      player: 0,
+    });
+    session.rotate(direction);
+    scheduleAutoplay(620);
+    return;
+  }
+
   moves.sort((left, right) => right.count - left.count);
   const target = moves[0].cell;
+  emitGameEvent("autoplay.input", { input: "press", player: 0 });
   session.handleBoardClick(target, normal);
   session.handleBoardClick(target, normal);
   scheduleAutoplay(680);
@@ -145,6 +163,7 @@ function startAutoplay(seconds = 60): boolean {
   }
   autoplayActive = true;
   autoplayUntil = Date.now() + Math.max(5, seconds) * 1000;
+  autoplayMoves = 0;
   emitGameEvent("autoplay.start", { seconds, player: 0 });
   scheduleAutoplay(260);
   return true;
