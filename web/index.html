@@ -23,7 +23,7 @@
       name="description"
       content="SeekDepth is a 3D cascade puzzler: rotate a cube, clear runs of blocks, and out-score your rival before the crumble eats the board."
     />
-    <script src="https://idx.getops.net/idx.js?v=34" defer></script>
+    <script src="https://idx.getops.net/idx.js?v=58" defer></script>
     <script>
       (() => {
         const params = new URLSearchParams(location.search);
@@ -45,13 +45,17 @@
           }
           .sd-summon-btn--primary { background: #0f172a; color: #fff; border-color: #0f172a; }
         `;
-        document.head.appendChild(style);
-
         function install() {
           const host = document.querySelector("#idx-agent");
           const root = host?.shadowRoot || host;
           const bubble = root?.querySelector(".bubble");
           if (!root || !bubble) return false;
+
+          const styleTarget = host?.shadowRoot || document.head;
+          if (!styleTarget.querySelector("#sd-summon-style")) {
+            style.id = "sd-summon-style";
+            styleTarget.appendChild(style);
+          }
 
           root.querySelector(".mascot")?.classList.remove("is-eyes-only");
 
