@@ -53,16 +53,20 @@
           const bubble = root?.querySelector(".bubble");
           if (!root || !bubble) return false;
 
+          root.querySelector(".mascot")?.classList.remove("is-eyes-only");
+
           const target = bubble.querySelector(".bubble-body, .bubble-content") || bubble;
           if (target.dataset.sdSummonDone === "1" || target.querySelector("[data-sd-summon]")) return true;
+
+          const nativeBtnClass = target.querySelector("button")?.className || "sd-summon-btn";
 
           target.innerHTML = `
             <div class="sd-summon-copy" data-sd-summon="1">
               <p>Oh hi there! I'm <strong>INDEX</strong> (oh wait, you already knew that). They say a picture is worth a thousand words… Wanna watch me play a round?</p>
             </div>
             <div class="sd-summon-actions">
-              <button type="button" class="sd-summon-btn sd-summon-btn--primary" data-sd-action="yes">Yes</button>
-              <button type="button" class="sd-summon-btn" data-sd-action="no">No</button>
+              <button type="button" class="${nativeBtnClass}" data-sd-action="yes">Yes</button>
+              <button type="button" class="${nativeBtnClass}" data-sd-action="no">No</button>
             </div>
           `;
           bubble.hidden = false;
